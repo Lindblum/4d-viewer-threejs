@@ -196,6 +196,28 @@ function useViewerState() {
   useEffect(() => setXRViewportScale(xrResolution, xrResolutionActive), [xrResolution, xrResolutionActive]);
   // Volume: every interface sound (the menu tick)
   useEffect(() => setVolume(accessibility.volume), [accessibility.volume]);
+  // Text Size being dragged: only its label shows the new size, until it's let go (the panels
+  // growing under the pointer as it moved would move the slider under it too), as in physics-sandbox-threejs
+  const [textSizeDragged, setTextSizeDragged] = useState(null);
+  const dragged = useRef(null);
+  const dragTextSize = (v) => setTextSizeDragged((dragged.current = snapToSlider(TEXT_SIZE, v)));
+  const commitTextSize = () => {
+    const v = dragged.current;
+    if (v == null) return;
+    dragged.current = null;
+    setTextSizeDragged(null);
+    setAccessibility((a) => ({ ...a, textSize: v }));
+  };
+  useEffect(() => {
+    if (textSizeDragged == null) return;
+    // (let go anywhere: the slider may not hear it)
+    window.addEventListener('pointerup', commitTextSize);
+    window.addEventListener('pointercancel', commitTextSize);
+    return () => {
+      window.removeEventListener('pointerup', commitTextSize);
+      window.removeEventListener('pointercancel', commitTextSize);
+    };
+  }, [textSizeDragged != null]); // eslint-disable-line react-hooks/exhaustive-deps
   // Text Size: the windowed panel's text and icons (styles.css --text-scale)
   useEffect(() => {
     document.documentElement.style.setProperty('--text-scale', String(accessibility.textSize));
@@ -235,7 +257,8 @@ function useViewerState() {
       },
       closeDropdown: (id) => setDropdowns((list) => list.filter((x) => x !== id)),
       setVolume: (v) => setAccessibility((a) => ({ ...a, volume: snapToSlider(VOLUME, v) })),
-      setTextSize: (v) => setAccessibility((a) => ({ ...a, textSize: snapToSlider(TEXT_SIZE, v) })),
+      dragTextSize,
+      commitTextSize,
       toggleControllerGuide: () => setAccessibility((a) => ({ ...a, controllerGuide: !a.controllerGuide })),
       setXRResolution: (v) => setXRResolution(snapToSlider(XR_RESOLUTION, v)),
       toggleVSync: () => setVSync((v) => !v),
@@ -264,6 +287,7 @@ function useViewerState() {
     groups,
     dropdowns,
     ...accessibility,
+    textSizeDragged,
     ...stereo,
     vsync,
     xrResolution,
@@ -739,13 +763,14 @@ export default function App() {
         ? `XR: phone AR, tracked, ${state.stereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
 
-  const items = menuItems(state, { passthroughAvailable, views, phone, input, checking: !support.checked && !phone });
+  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { passthroughAvailable, views, phone, input, checking: !support.checked && !phone });
   const onSelect = (id) => {
     const slide = parseSlide(id);
     // (the menu tick, as in grid-game-threejs: every press, but not each step of a slider's drag nor its release)
     if (!slide && !parseSlideEnd(id)) playTick();
     if (slide) slideTo(slide.id, slide.value);
     else if (parseSlideEnd(id) === 'xrResolution') setRestartWanted(true); // (let go: the new resolution takes a new session)
+    else if (parseSlideEnd(id) === 'textSize') actions.commitTextSize(); // (let go: the panels take the new size)
     else if (id.startsWith(PICK_PREFIX)) {
       // a choice from an open dropdown's list, which then closes
       const choice = pickedChoice(items, id);
@@ -766,7 +791,7 @@ export default function App() {
   };
   const slideTo = (id, value) => {
     if (id === 'volume') actions.setVolume(value);
-    else if (id === 'textSize') actions.setTextSize(value);
+    else if (id === 'textSize') actions.dragTextSize(value);
     else if (id === 'xrResolution') actions.setXRResolution(value);
     else if (id === 'stereoDepth') actions.setStereoDepth(value);
     else if (id === 'stereoConvergence') actions.setStereoConvergence(value);
