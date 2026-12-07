@@ -13,6 +13,7 @@ import { SOLID_BACKGROUND } from './menu.js';
 import { advanceWaves, createFaceMaterial, isSeeThrough } from './faceLooks.js';
 import { FramePacing } from './FramePacing.jsx';
 import { Edges } from './Edges.jsx';
+import { SCREEN_STEREO_VIEWS } from './menu.js';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
 import { SideBySide } from './SideBySide.jsx';
 
@@ -333,7 +334,9 @@ export default function Scene({ poly, state, actions, panels, onSelect, menuOver
         <Backdrop background={state.background} />
       )}
       <FramePacing seeThrough={isSeeThrough(state.faces)} vsync={state.vsync} />
-      {state.view === 'sbs' && !immersive && <SideBySide />}
+      {SCREEN_STEREO_VIEWS.includes(state.view) && !immersive && (
+        <SideBySide full={state.view === 'sbsFull'} depth={state.stereoDepth} convergence={state.stereoConvergence} />
+      )}
       {phoneStereo && <PhoneStereoXR />}
       {phoneStereo && state.passthrough && (
         <PhoneStereoCameraFeed

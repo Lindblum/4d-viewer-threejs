@@ -414,6 +414,7 @@ export function XRPanel({ panel, onSelect, groupRef }) {
         ctx.beginPath();
         ctx.arc(kx, ty, KNOB, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#ffffff'; // (back to the label's white after the knob's blue)
         right = x0 - 24;
       }
       const list = item.group ?? item.dropdown;
