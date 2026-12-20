@@ -5,12 +5,15 @@ import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import Scene from './Scene.jsx';
 import Icon from './Icon.jsx';
 import { getLastInput, subscribeLastInput, watchXRInput } from './controlsGuide.js';
+import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
+import { gyroUse } from './Gamepad.jsx';
 import { phoneARSessionInit } from './PhoneStereo.jsx';
 import { XR_RESOLUTION, setXRViewportScale } from './xrResolution.js';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
 import { DEFAULT_SHAPE_INDEX, SHAPES, buildPolytope } from './polytopeGeometry.js';
 import {
+  GYRO_SENSITIVITY,
   MENU_TOGGLE,
   PICK_PREFIX,
   VIEW_TOGGLE,
@@ -106,6 +109,19 @@ function loadVSync() {
   }
 }
 
+const CONTROLS_KEY = '4d-viewer.controls'; // Controls → Gyro Turning, Gyro Sensitivity
+
+/** Controls, as last left: { gyroTurning, gyroSensitivity }. */
+function loadControls() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CONTROLS_KEY)) ?? {};
+  } catch {
+    // (storage blocked or unreadable: the defaults)
+  }
+  return { gyroTurning: saved.gyroTurning === true, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, saved.gyroSensitivity) };
+}
+
 const STEREO_KEY = '4d-viewer.stereo';
 
 /** Display → 3D Depth and 3D Convergence: { stereoDepth, stereoConvergence }. */
@@ -175,6 +191,14 @@ function useViewerState() {
       // (not remembered)
     }
   }, [vsync]);
+  const [controls, setControls] = useState(loadControls); // { gyroTurning, gyroSensitivity }
+  useEffect(() => {
+    try {
+      localStorage.setItem(CONTROLS_KEY, JSON.stringify(controls));
+    } catch {
+      // (not remembered)
+    }
+  }, [controls]);
   const [stereo, setStereo] = useState(loadStereo); // { stereoDepth, stereoConvergence }
   useEffect(() => {
     try {
@@ -262,6 +286,8 @@ function useViewerState() {
       toggleControllerGuide: () => setAccessibility((a) => ({ ...a, controllerGuide: !a.controllerGuide })),
       setXRResolution: (v) => setXRResolution(snapToSlider(XR_RESOLUTION, v)),
       toggleVSync: () => setVSync((v) => !v),
+      toggleGyroTurning: () => setControls((c) => ({ ...c, gyroTurning: !c.gyroTurning })),
+      setGyroSensitivity: (v) => setControls((c) => ({ ...c, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, v) })),
       setStereoDepth: (v) => setStereo((s) => ({ ...s, stereoDepth: snapToSlider(STEREO_DEPTH, v) })),
       setStereoConvergence: (v) => setStereo((s) => ({ ...s, stereoConvergence: snapToSlider(STEREO_CONVERGENCE, v) })),
       setXRResolutionActive,
@@ -289,6 +315,7 @@ function useViewerState() {
     ...accessibility,
     textSizeDragged,
     ...stereo,
+    ...controls,
     vsync,
     xrResolution,
     xrResolutionActive,
@@ -392,7 +419,7 @@ function MenuList({ items, onSelect }) {
       // a slider: its button's look, the track beneath the label when there's no room beside it
       const { min, max, step, value } = item.slider;
       return (
-        <label key={item.id} className={`menu-btn menu-slider${item.disabled ? ' disabled' : ''}`} title={item.title}>
+        <label key={item.id} className={`menu-btn menu-slider${item.disabled ? ' disabled' : ''}`} title={item.title} data-menu-id={item.id}>
           <Icon name={item.icon} />
           <Label text={item.label} />
           <input
@@ -417,6 +444,7 @@ function MenuList({ items, onSelect }) {
           disabled={item.disabled}
           title={item.title}
           aria-expanded={item.group || item.dropdown ? open : undefined}
+          data-menu-id={item.id}
           onClick={() => onSelect(item.id)}
         >
           <Icon name={item.icon} />
@@ -440,6 +468,7 @@ function MenuList({ items, onSelect }) {
                 aria-selected={option.selected}
                 disabled={option.disabled}
                 title={option.title}
+                data-menu-id={option.id}
                 onClick={() => onSelect(option.id)}
               >
                 {option.icon && <Icon name={option.icon} />}
@@ -514,6 +543,10 @@ function Hud({ panels, onSelect, error, sbs, resizable }) {
   const panel = useRef(null);
   const [size, setSize] = useState(null); // { width, height } dragged to, in px
   useClickOutside(panel, panels[0].open, () => onSelect(MENU_TOGGLE));
+  // open as the page starts: its button (top left) lit (threejs-ui). In 3D: SBS, the left eye's copy.
+  useEffect(() => {
+    if (panels[0].open) panel.current?.querySelector('button.collapse')?.focus({ focusVisible: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const panelProps = { panels, onSelect, error, size: resizable ? size : null, onResize: resizable ? setSize : null };
   if (!sbs) return <HudPanel {...panelProps} panelRef={panel} />;
   return (
@@ -591,6 +624,7 @@ function Panel({ panel, onSelect, error, size, onResize, stretch }) {
       aria-label={toggle.label}
       aria-expanded={panel.items.length ? open : undefined}
       title={toggle.label}
+      data-menu-id={toggle.id}
     >
       <Icon name={toggle.icon} />
     </button>
@@ -634,6 +668,12 @@ export default function App() {
   const headset = useMemo(isHeadsetBrowser, []);
   const sessionActive = useSyncExternalStore(store.subscribe, getSessionActive);
   const input = useSyncExternalStore(subscribeLastInput, getLastInput); // (the input last touched: Options → Controls shows it)
+  // Controls → Gyro Turning: the pad picked before is found again by itself; Find Gyro Controller picks one (gyro.js)
+  const gyro = useSyncExternalStore(subscribeGyro, gyroName);
+  const [gyroStatus, setGyroStatus] = useState(null);
+  useEffect(() => {
+    restoreGyro();
+  }, []);
   const sessionMode = useSyncExternalStore(store.subscribe, getSessionMode);
   const domOverlay = useSyncExternalStore(store.subscribe, getDomOverlay);
   const inXR = sessionActive || viewerState.handheld;
@@ -763,7 +803,9 @@ export default function App() {
         ? `XR: phone AR, tracked, ${state.stereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
 
-  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { passthroughAvailable, views, phone, input, checking: !support.checked && !phone });
+  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } });
+  gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it, Gamepad.jsx)
+  gyroUse.sensitivity = state.gyroSensitivity;
   const onSelect = (id) => {
     const slide = parseSlide(id);
     // (the menu tick, as in grid-game-threejs: every press, but not each step of a slider's drag nor its release)
@@ -788,6 +830,14 @@ export default function App() {
     else if (id === 'rotate') actions.togglePause();
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
     else if (id === 'vsync') actions.toggleVSync();
+    else if (id === 'gyroTurning') actions.toggleGyroTurning();
+    else if (id === 'findGyro') {
+      // the browser's device chooser (it needs this press: a gamepad's can't open it)
+      setGyroStatus(null);
+      requestGyro()
+        .then((found) => setGyroStatus(found === '' ? 'No Gyro in It' : null))
+        .catch(() => setGyroStatus('Not Found'));
+    }
   };
   const slideTo = (id, value) => {
     if (id === 'volume') actions.setVolume(value);
@@ -795,6 +845,7 @@ export default function App() {
     else if (id === 'xrResolution') actions.setXRResolution(value);
     else if (id === 'stereoDepth') actions.setStereoDepth(value);
     else if (id === 'stereoConvergence') actions.setStereoConvergence(value);
+    else if (id === 'gyroSensitivity') actions.setGyroSensitivity(value);
   };
   const choose = (id, value) => {
     if (id === 'shape') actions.setShape(value);

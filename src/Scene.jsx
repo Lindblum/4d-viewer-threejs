@@ -10,12 +10,14 @@ import { ControllerGuide } from './ControllerGuide.jsx';
 import { XRPanel } from './XRMenuPanel.jsx';
 import { useControllerGrips } from './Grab.jsx';
 import { SOLID_BACKGROUND } from './menu.js';
+import { SmoothDolly } from './SmoothDolly.jsx';
 import { advanceWaves, createFaceMaterial, isSeeThrough } from './faceLooks.js';
 import { FramePacing } from './FramePacing.jsx';
 import { Edges } from './Edges.jsx';
 import { SCREEN_STEREO_VIEWS } from './menu.js';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
 import { SideBySide } from './SideBySide.jsx';
+import { GamepadControls } from './Gamepad.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -250,6 +252,9 @@ function PolytopeView({ model, poly, look, edges, speed, visible, showShadow, in
   );
 }
 
+/** The windowed view's mouse: left-drag pans, middle-drag zooms, right-drag orbits. */
+const MOUSE_BUTTONS = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+
 const _head = new THREE.Vector3();
 
 /**
@@ -368,11 +373,14 @@ export default function Scene({ poly, state, actions, panels, onSelect, menuOver
       </Player>
       {inSession && hasControllers && state.controllerGuide && <ControllerGuide textSize={state.textSize} />}
       {immersive && !hasControllers && <GazeReticle />}
+      <GamepadControls enabled={!inSession && !state.handheld} options={options} onSelect={onSelect} actions={actions} />
       {state.handheld ? (
         <CardboardRig split={state.stereo} />
       ) : (
         <IfInSessionMode deny={['immersive-vr', 'immersive-ar']}>
-          <OrbitControls makeDefault target={POLY_POSITION} enableDamping minDistance={0.5} maxDistance={20} />
+          {/* left-drag pans, right-drag orbits (as physics-sandbox-threejs's), middle-drag zooms */}
+          <OrbitControls makeDefault target={POLY_POSITION} enableDamping minDistance={0.5} maxDistance={20} mouseButtons={MOUSE_BUTTONS} />
+          <SmoothDolly />
         </IfInSessionMode>
       )}
     </>

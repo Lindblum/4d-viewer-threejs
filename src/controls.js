@@ -8,14 +8,14 @@ export const XR_CONTROLS = {
   left: { 'xr-standard-trigger': TRIGGER, 'xr-standard-squeeze': GRIP, 'xr-standard-thumbstick': 'Move\nGripping: push / pull, roll' },
   right: { 'xr-standard-trigger': TRIGGER, 'xr-standard-squeeze': GRIP, 'xr-standard-thumbstick': 'Turn\nGripping: push / pull, roll' },
 };
-/** Each input's controls (see controlsGuide.js): no gamepad controls yet. */
+/** Each input's controls (see controlsGuide.js; the gamepad's: Gamepad.jsx). */
 export const CONTROLS = {
   mk: {
     mouse: {
-      left: 'Drag: orbit\nClick the shape: the next one',
+      left: 'Drag: pan\nClick the shape: the next one',
       middle: 'Drag: zoom',
       wheel: 'Zoom',
-      right: 'Drag: pan',
+      right: 'Drag: orbit',
     },
     keys: [
       { keys: ['Space', '/', '→'], action: 'Next shape' },
@@ -26,6 +26,17 @@ export const CONTROLS = {
       { keys: ['Enter', '/', 'Esc'], action: 'Options' },
     ],
   },
-  pad: null,
+  pad: {
+    L: 'Move around\nMenus: step',
+    L3: 'Held: move 2× as fast',
+    R: 'Look around',
+    A: 'Next shape\nMenus: choose',
+    B: 'Menus: back / out',
+    X: 'Rotate on / off',
+    Y: 'Shadow on / off',
+    view: 'Show / hide the shape',
+    dpad: 'Up / down: rise, sink\nLeft / right: shape before / after\nMenus: step',
+    start: 'Options',
+  },
   xr: XR_CONTROLS,
 };

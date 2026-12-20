@@ -101,6 +101,9 @@ export const VOLUME = Object.freeze({ min: 0, max: 1, step: 0.1, default: 1 });
 /** Accessibility → Text Size: a multiplier on the panels' text and icons, 75% to 200% (as in grid-game-threejs). */
 export const TEXT_SIZE = Object.freeze({ min: 0.75, max: 2, step: 0.25, default: 1 });
 
+/** Controls → Gyro Sensitivity: how far the view turns for a turn of the controller (as physics-sandbox-threejs's). */
+export const GYRO_SENSITIVITY = Object.freeze({ min: 0.25, max: 3, step: 0.25, default: 1 });
+
 /** Display → 3D Depth: the eyes' separation, a share of the usual 64 mm, 0 (flat) to 200%. */
 export const STEREO_DEPTH = Object.freeze({ min: 0, max: 2, step: 0.1, default: 1 });
 
@@ -151,6 +154,26 @@ export function settingItems(items) {
   return items.flatMap((item) => (item.group ? item.group.items : [item]));
 }
 
+/**
+ * What the gamepad can step to in `panel` (Gamepad.jsx), top to bottom as drawn: its toggle button,
+ * and open, its items, the settings of its open groups and the choices of its open dropdowns, each
+ * { id, parent (the open group or dropdown it's in, or null), slider? }. Disabled ones are skipped.
+ */
+export function focusables(panel) {
+  const out = [{ id: panel.toggle.id, parent: null }];
+  if (!panel.open) return out;
+  const walk = (items, parent) => {
+    for (const item of items) {
+      if (item.disabled) continue;
+      out.push({ id: item.id, parent, slider: item.slider });
+      if (item.dropdown?.open) for (const option of item.dropdown.options) if (!option.disabled) out.push({ id: option.id, parent: item.id });
+      if (item.group?.open) walk(item.group.items, item.id);
+    }
+  };
+  walk(panel.items, null);
+  return out;
+}
+
 /** The dropdown choice a "pick:<id>:<index>" id names, from `items`: { id, value } or null. */
 export function pickedChoice(items, pickId) {
   const [id, index] = pickId.slice(PICK_PREFIX.length).split(':');
@@ -175,15 +198,10 @@ export function menuItems(state, env) {
     icon,
     group: { open: state.groups.includes(id), items: ids.map((setting) => settings[setting]) },
   });
-  // Controls: no settings, but a drawing of what the input last touched does (controlsGuide.js)
+  // Controls: the gyro's settings, then a drawing of what the input last touched does (controlsGuide.js)
   const input = env.input ?? 'mk';
-  const controlsOpen = state.groups.includes('controls');
-  const controls = {
-    id: 'controls',
-    label: `Controls: ${INPUT_NAMES[input]}`,
-    icon: 'controls',
-    group: { open: controlsOpen, items: [], guide: controlsOpen ? controlsGuide(input, CONTROLS) : null },
-  };
+  const controls = group('controls', `Controls: ${INPUT_NAMES[input]}`, 'controls', ['gyroTurning', 'gyroSensitivity', 'findGyro']);
+  if (controls.group.open) controls.group.guide = controlsGuide(input, CONTROLS);
   return [
     group('model', 'Model', 'shape', ['shape', 'faces', 'edges', 'shadow', 'rotate']),
     controls,
@@ -196,7 +214,40 @@ function settingsById(state, env) {
   const xrMissing = !env.views.some((view) => XR_VIEWS.includes(view));
   const screenStereo = SCREEN_STEREO_VIEWS.includes(state.view);
   const inXRView = XR_VIEWS.includes(state.view);
+  const gyro = env.gyro ?? {}; // { supported (WebHID), name (the connected pad, or null), status }
+  const noWebHID = "This browser can't read a gamepad's gyro (it needs WebHID: Chrome or Edge on a computer)";
   const items = [
+    // --- Controls: a gamepad's gyro turns and tilts the view, beside the right stick (gyro.js; as physics-sandbox-threejs) ---
+    {
+      id: 'gyroTurning',
+      label: `Gyro Turning: ${gyro.name ? (state.gyroTurning ? 'On' : 'Off') : 'No Gyro Found'}`,
+      icon: state.gyroTurning && gyro.name ? 'gyroOn' : 'gyroOff',
+      disabled: !gyro.name || inXRView,
+      title: inXRView
+        ? 'Not in XR'
+        : gyro.name
+          ? 'Turning the gamepad turns and tilts the view, as the right stick does'
+          : gyro.supported
+            ? 'No gyro found in a gamepad: Find Gyro Controller picks one (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)'
+            : noWebHID,
+    },
+    {
+      id: 'gyroSensitivity',
+      label: `Gyro Sensitivity: ${percent(state.gyroSensitivity)}`,
+      icon: 'gyroOn',
+      slider: { ...GYRO_SENSITIVITY, value: state.gyroSensitivity },
+      disabled: !gyro.name || inXRView,
+      title: gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
+    },
+    {
+      id: 'findGyro',
+      label: gyro.name ? `Gyro Controller: ${gyro.name}` : gyro.status ? `Find Gyro Controller: ${gyro.status}` : 'Find Gyro Controller',
+      icon: 'gyroOn',
+      disabled: !gyro.supported || inXRView,
+      title: gyro.supported
+        ? "Browsers don't pass a gamepad's gyro on: click here and pick the controller (PlayStation 4 or 5, Switch Pro) to read it directly. Once picked, it's found again by itself"
+        : noWebHID,
+    },
     {
       id: 'shape',
       label: `Shape: ${shapeLabel(state.shape)}`,
@@ -339,7 +390,7 @@ function labelSets(env) {
     for (const flag of [false, true])
       for (const background of backgrounds)
         for (const view of env.views)
-          for (const item of Object.values(settingsById({ shape, showShadow: flag, paused: flag, background, view, faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10 }, env))) {
+          for (const item of Object.values(settingsById({ shape, showShadow: flag, paused: flag, background, view, faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, gyroTurning: flag, gyroSensitivity: 1 }, env))) {
             labels.add(item.label);
             if (item.slider) sliderNames.add(splitLabel(item.label).name);
           }
@@ -357,6 +408,11 @@ function labelSets(env) {
     labels.add(`VSync: ${flag ? 'On' : 'Off'}`);
   }
   for (const name of Object.values(INPUT_NAMES)) labels.add(`Controls: ${name}`);
+  // the gyro's, whatever's connected
+  labels.add('Gyro Turning: No Gyro Found');
+  labels.add(`Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`);
+  labels.add('Find Gyro Controller: No Gyro in It');
+  labels.add('Gyro Controller: PS4-Style Controller');
   return { labels: [...labels], sliderNames: [...sliderNames] };
 }
 
