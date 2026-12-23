@@ -15,7 +15,7 @@ import { look, orbit } from './viewTurns.js';
 //   looks round (gyro.js, gyroUse); not while a menu has the focus.
 // - A: the next shape. The D-pad's left / right: the shape before / after (as the arrow keys).
 // - X: Rotate on / off. Y: 2D Shadow on / off. View (Select, Back, Share) or R3 (the right stick
-//   pressed in): switches the right stick between looking round and orbiting the shape (circling it).
+//   pressed in): Controls → Orbit, User ↔ Object: the right stick looks round, or orbits the shape (circling it).
 // - Start opens Options and steps into it, its gear lit; pressed again (open), it closes Options.
 //   Stepping: the D-pad or the left stick up and down (round from the bottom to the gear, and back),
 //   left / right set a slider, A presses what's lit, B goes up a level (closes the group or dropdown
@@ -35,6 +35,15 @@ const EDGES = ['A', 'B', 'X', 'Y', 'view', 'R3', 'start', 'up', 'down', 'left', 
 
 /** Controls → Gyro Turning, as App.jsx last drew it: { on (and a gyro found, windowed), sensitivity }. */
 export const gyroUse = { on: false, sensitivity: 1 };
+/** Controls → Orbit: Object (`on`: the right stick orbits the shape, the left drag the point looked at), else User
+ *  (they turn the view where you stand). View or R3 switches it, as the menu's toggle does (`toggle`, set by
+ *  App.jsx: the setting, saved). */
+export const orbitMode = {
+  on: false,
+  toggle() {
+    this.on = !this.on;
+  },
+};
 
 /**
  * Whether Options has the controls' focus: { active, id (its lit item; null: its gear), clicked (a click
@@ -123,7 +132,6 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls); // (OrbitControls, makeDefault)
   const was = useRef({}); // the buttons last frame
-  const orbiting = useRef(false); // the right stick orbits the shape (View switches), or looks round
   const steps = useRef({});
   const sliding = useRef(null);
   const wasOpen = useRef(false);
@@ -161,6 +169,12 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
     // Options closed (its gear clicked, Escape, …): the focus goes with it
     const open = Boolean(options?.open);
     if (padMenu.active && wasOpen.current && !open) unfocus();
+    // Options opened, however (Start, its gear clicked, Enter or Escape): it takes the focus, its gear lit,
+    // stepping on from there (threejs-ui). Kept with no gamepad unless Start gave it.
+    if (enabled && open && !wasOpen.current) {
+      Object.assign(padMenu, { active: true, id: MENU_TOGGLE, clicked: padMenu.active ? padMenu.clicked : true });
+      light(MENU_TOGGLE);
+    }
     wasOpen.current = open;
     // Controls → Gyro Turning: the degrees the pad's turned since last frame (taken every frame, so none pile up while it's off)
     const gyro = takeGyro();
@@ -248,7 +262,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
       if (pressedNow('left')) actions.prevShape();
       if (pressedNow('X')) actions.togglePause();
       if (pressedNow('Y')) actions.toggleShadow();
-      if (pressedNow('view') || pressedNow('R3')) orbiting.current = !orbiting.current;
+      if (pressedNow('view') || pressedNow('R3')) orbitMode.toggle(); // (Controls → Orbit)
       // you: moved about and looking round
       const rise = (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
       if (controls && (pad.ls.x || pad.ls.y || pad.rs.x || pad.rs.y || rise)) {
@@ -262,7 +276,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
         camera.position.add(_move);
         controls.target.add(_move); // (the point looked at with it, so the view doesn't turn)
         const yaw = -pad.rs.x * LOOK_RATE * dt, pitch = -pad.rs.y * LOOK_RATE * dt;
-        if (orbiting.current && model?.current && (yaw || pitch)) orbit(camera, controls, model.current.position, yaw, pitch);
+        if (orbitMode.on && model?.current && (yaw || pitch)) orbit(camera, controls, model.current.position, yaw, pitch);
         else look(camera, controls, yaw, pitch);
         controls.update();
       }

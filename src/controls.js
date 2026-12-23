@@ -12,10 +12,10 @@ export const XR_CONTROLS = {
 export const CONTROLS = {
   mk: {
     mouse: {
-      left: 'Drag: orbit\nClick the shape: the next one',
+      left: 'Drag: orbit (Orbit: User: look around)\nClick the shape: the next one',
       middle: 'Drag: pan',
       wheel: 'Zoom',
-      right: 'Drag: look around\nShift + drag: orbit the shape around you',
+      right: 'Drag: look around (Orbit: User: orbit)\nShift + drag: orbit the shape around you',
     },
     keys: [
       { keys: ['Space', '/', '→'], action: 'Next shape' },
@@ -29,13 +29,13 @@ export const CONTROLS = {
   pad: {
     L: 'Move around\nMenus: step',
     L3: 'Held: move 2× as fast',
-    R3: 'Look around / orbit',
-    R: 'Look around\nAfter View or R3: orbit the shape',
+    R3: 'Orbit: User / Object',
+    R: 'Orbit: User: look around\nOrbit: Object: orbit the shape',
     A: 'Next shape\nMenus: choose',
     B: 'Menus: back / out',
     X: 'Rotate on / off',
     Y: 'Shadow on / off',
-    view: 'Right stick: look around / orbit',
+    view: 'Orbit: User / Object',
     dpad: 'Up / down: rise, sink\nLeft / right: shape before / after\nMenus: step',
     start: 'Options',
   },

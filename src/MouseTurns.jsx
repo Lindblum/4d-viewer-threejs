@@ -1,15 +1,17 @@
 // The mouse's turns, windowed, done here rather than by OrbitControls (whose orbit stops at
 // the poles; see viewTurns.js):
-// - left drag: you orbit the point the controls look at (`orbit`), on over the poles, eased (as
-//   OrbitControls' damping did). Left clicks still reach the scene (the shape: the next one).
-// - right drag: the view turns where you stand (`look`, as the gamepad's right stick): the
-//   camera stays put. Dragged right, the view turns right; up, it looks up.
+// - left drag, Controls → Orbit: Object (Gamepad.jsx's orbitMode): you orbit the point the controls look
+//   at (`orbit`), on over the poles, eased (as OrbitControls' damping did); Orbit: User: the view turns
+//   where you stand (`look`, as the gamepad's right stick): the camera stays put. Dragged right, the view
+//   turns right; up, it looks up. Left clicks still reach the scene (the shape: the next one).
+// - right drag: the other of the two.
 // - Shift + right drag: the shape swings round you (`swing`), on over your head and under your
 //   feet; the camera stays where it is and turns with it.
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { look, orbit, swing } from './viewTurns.js';
+import { orbitMode } from './Gamepad.jsx';
 
 const LOOK_TURN = Math.PI / 2; // radians a right drag the view's height turns it (as xr-music-threejs's mouse look)
 const ORBIT_EASE_S = 0.06; // seconds: the time constant of a left drag's glide
@@ -30,14 +32,15 @@ export function MouseTurns({ model }) {
     const onDown = (e) => {
       if (e.pointerType === 'touch' || !controls?.enabled) return; // (fingers: OrbitControls')
       let kind;
-      if (e.button === 0) kind = 'orbit';
-      else if (e.button === 2) kind = e.shiftKey && model.current ? 'swing' : 'look';
+      const main = orbitMode.on ? 'orbit' : 'look'; // (Controls → Orbit: the left drag's; the right drag's, the other)
+      if (e.button === 0) kind = main;
+      else if (e.button === 2) kind = e.shiftKey && model.current ? 'swing' : main === 'orbit' ? 'look' : 'orbit';
       else return;
-      if (kind !== 'orbit') {
+      if (e.button !== 0) {
         e.stopImmediatePropagation(); // (before OrbitControls' own listener)
         e.preventDefault();
       }
-      el.setPointerCapture(e.pointerId);
+      el.setPointerCapture(e.pointerId); // (left: not stopped, so its clicks still reach the scene)
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, kind };
     };
 

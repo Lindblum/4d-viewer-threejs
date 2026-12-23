@@ -6,7 +6,7 @@ import Scene from './Scene.jsx';
 import Icon from './Icon.jsx';
 import { getLastInput, subscribeLastInput, watchXRInput } from './controlsGuide.js';
 import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
-import { gyroUse } from './Gamepad.jsx';
+import { gyroUse, orbitMode } from './Gamepad.jsx';
 import { phoneARSessionInit } from './PhoneStereo.jsx';
 import { XR_RESOLUTION, setXRViewportScale } from './xrResolution.js';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
@@ -110,9 +110,9 @@ function loadVSync() {
   }
 }
 
-const CONTROLS_KEY = '4d-viewer.controls'; // Controls → Gyro Turning, Gyro Sensitivity
+const CONTROLS_KEY = '4d-viewer.controls'; // Controls → Orbit, Gyro Turning, Gyro Sensitivity
 
-/** Controls, as last left: { gyroTurning, gyroSensitivity }. */
+/** Controls, as last left: { orbit ('user' | 'object'), gyroTurning, gyroSensitivity }. */
 function loadControls() {
   let saved = {};
   try {
@@ -120,7 +120,7 @@ function loadControls() {
   } catch {
     // (storage blocked or unreadable: the defaults)
   }
-  return { gyroTurning: saved.gyroTurning === true, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, saved.gyroSensitivity) };
+  return { orbit: saved.orbit === 'user' ? 'user' : 'object', gyroTurning: saved.gyroTurning === true, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, saved.gyroSensitivity) };
 }
 
 const STEREO_KEY = '4d-viewer.stereo';
@@ -192,7 +192,7 @@ function useViewerState() {
       // (not remembered)
     }
   }, [vsync]);
-  const [controls, setControls] = useState(loadControls); // { gyroTurning, gyroSensitivity }
+  const [controls, setControls] = useState(loadControls); // { orbit, gyroTurning, gyroSensitivity }
   useEffect(() => {
     try {
       localStorage.setItem(CONTROLS_KEY, JSON.stringify(controls));
@@ -287,6 +287,7 @@ function useViewerState() {
       toggleControllerGuide: () => setAccessibility((a) => ({ ...a, controllerGuide: !a.controllerGuide })),
       setXRResolution: (v) => setXRResolution(snapToSlider(XR_RESOLUTION, v)),
       toggleVSync: () => setVSync((v) => !v),
+      toggleOrbit: () => setControls((c) => ({ ...c, orbit: c.orbit === 'object' ? 'user' : 'object' })),
       toggleGyroTurning: () => setControls((c) => ({ ...c, gyroTurning: !c.gyroTurning })),
       setGyroSensitivity: (v) => setControls((c) => ({ ...c, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, v) })),
       setStereoDepth: (v) => setStereo((s) => ({ ...s, stereoDepth: snapToSlider(STEREO_DEPTH, v) })),
@@ -823,6 +824,11 @@ export default function App() {
 
   const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } });
   gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it, Gamepad.jsx)
+  orbitMode.on = state.orbit === 'object'; // Controls → Orbit (the gamepad and the mouse read it: Gamepad.jsx, MouseTurns.jsx)
+  orbitMode.toggle = () => {
+    orbitMode.on = !orbitMode.on; // (at once, for the frame before the menu's redrawn)
+    actions.toggleOrbit();
+  };
   gyroUse.sensitivity = state.gyroSensitivity;
   const onSelect = (id) => {
     const slide = parseSlide(id);
@@ -848,6 +854,7 @@ export default function App() {
     else if (id === 'rotate') actions.togglePause();
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
     else if (id === 'vsync') actions.toggleVSync();
+    else if (id === 'orbit') orbitMode.toggle();
     else if (id === 'gyroTurning') actions.toggleGyroTurning();
     else if (id === 'findGyro') {
       // the browser's device chooser (it needs this press: a gamepad's can't open it)

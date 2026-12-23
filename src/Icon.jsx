@@ -13,6 +13,7 @@ import check from 'lineicons/assets/svgs/regular/check.svg?raw';
 import gamepad from 'lineicons/assets/svgs/regular/game-pad-modern-1.svg?raw';
 import volume from 'lineicons/assets/svgs/regular/volume-high.svg?raw';
 import volumeMute from 'lineicons/assets/svgs/regular/volume-mute.svg?raw';
+import { orbitObject, orbitUser } from './orbitIcons.js';
 
 // Lineicons ship with a fixed fill; recolour to follow the surrounding text
 // and size to the font.
@@ -169,6 +170,8 @@ const controllerGuideOff = recolour(gamepad).replace(
 const gyro = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M7.2 11.2h9.6l3.84 1.44 1.92 5.2-2.4 2.4-4.32-2.6H8.16l-4.32 2.6-2.4-2.4 1.92-5.2ZM6 6.5a8.5 5 0 0 1 12 0M18 6.5l.4-2.6M18 6.5l-2.6-.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const ICONS = {
+  orbitUser, // Controls → Orbit: User
+  orbitObject, // Controls → Orbit: Object
   soundOn: recolour(volume),
   soundOff: recolour(volumeMute),
   mono: recolour(eye),

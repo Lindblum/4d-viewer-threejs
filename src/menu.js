@@ -200,7 +200,7 @@ export function menuItems(state, env) {
   });
   // Controls: the gyro's settings, then a drawing of what the input last touched does (controlsGuide.js)
   const input = env.input ?? 'mk';
-  const controls = group('controls', `Controls: ${INPUT_NAMES[input]}`, 'controls', ['gyroTurning', 'gyroSensitivity', 'findGyro']);
+  const controls = group('controls', `Controls: ${INPUT_NAMES[input]}`, 'controls', ['orbit', 'gyroTurning', 'findGyro', 'gyroSensitivity']);
   if (controls.group.open) controls.group.guide = controlsGuide(input, CONTROLS);
   return [
     group('model', 'Model', 'shape', ['shape', 'faces', 'edges', 'shadow', 'rotate']),
@@ -217,7 +217,18 @@ function settingsById(state, env) {
   const gyro = env.gyro ?? {}; // { supported (WebHID), name (the connected pad, or null), status }
   const noWebHID = "This browser can't read a gamepad's gyro (it needs WebHID: Chrome or Edge on a computer)";
   const items = [
-    // --- Controls: a gamepad's gyro turns and tilts the view, beside the right stick (gyro.js; as physics-sandbox-threejs) ---
+    // --- Controls: what the view turns round (Gamepad.jsx's orbitMode), then a gamepad's gyro beside the right stick (gyro.js; as physics-sandbox-threejs) ---
+    {
+      id: 'orbit',
+      label: `Orbit: ${state.orbit === 'object' ? 'Object' : 'User'}`,
+      icon: state.orbit === 'object' ? 'orbitObject' : 'orbitUser',
+      disabled: inXRView,
+      title: inXRView
+        ? 'Not in XR'
+        : state.orbit === 'object'
+          ? 'Left-drag and the right stick orbit round the shape; right-drag turns the view where you stand. R3 or View switches it'
+          : 'Left-drag and the right stick turn the view where you stand; right-drag orbits. R3 or View switches it',
+    },
     {
       id: 'gyroTurning',
       label: `Gyro Turning: ${state.gyroTurning ? 'On' : 'Off'}`,
@@ -393,7 +404,7 @@ function labelSets(env) {
     for (const flag of [false, true])
       for (const background of backgrounds)
         for (const view of env.views)
-          for (const item of Object.values(settingsById({ shape, showShadow: flag, paused: flag, background, view, faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, gyroTurning: flag, gyroSensitivity: 1 }, env))) {
+          for (const item of Object.values(settingsById({ shape, showShadow: flag, paused: flag, background, view, faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, orbit: flag ? 'object' : 'user', gyroTurning: flag, gyroSensitivity: 1 }, env))) {
             labels.add(item.label);
             if (item.slider) sliderNames.add(splitLabel(item.label).name);
           }
