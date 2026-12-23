@@ -35,6 +35,7 @@ import {
   settingItems,
   slideEndId,
   slideId,
+  shapeLabel,
   snapToSlider,
   viewPanel,
 } from './menu.js';
@@ -539,6 +540,23 @@ function XROverlay({ children }) {
  * `panels`: the template's panels, Options first; `onSelect(id)` for their
  * buttons. A click outside them closes Options.
  */
+/**
+ * The shape's name and Schläfli symbol, centred at the top of the windowed view
+ * (one per eye in the 3D: SBS views, squeezed in Half). Clicks pass through it.
+ */
+function ShapeTitle({ label, sbs }) {
+  if (!sbs) return <div className="shape-title">{label}</div>;
+  return (
+    <div className={`shape-title-eyes ${sbs}`} aria-hidden>
+      {[0, 1].map((eye) => (
+        <div key={eye} className="shape-title-eye">
+          <div className="shape-title">{label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Hud({ panels, onSelect, error, sbs, resizable }) {
   const panel = useRef(null);
   const [size, setSize] = useState(null); // { width, height } dragged to, in px
@@ -668,7 +686,7 @@ export default function App() {
   const headset = useMemo(isHeadsetBrowser, []);
   const sessionActive = useSyncExternalStore(store.subscribe, getSessionActive);
   const input = useSyncExternalStore(subscribeLastInput, getLastInput); // (the input last touched: Options → Controls shows it)
-  // Controls → Gyro Turning: the pad picked before is found again by itself; Find Gyro Controller picks one (gyro.js)
+  // Controls → Gyro Turning: the pad picked before is found again by itself; Gyro Controller picks one (gyro.js)
   const gyro = useSyncExternalStore(subscribeGyro, gyroName);
   const [gyroStatus, setGyroStatus] = useState(null);
   useEffect(() => {
@@ -895,8 +913,11 @@ export default function App() {
           </XROverlay>
         )
       ) : (
-        <Hud panels={panels} onSelect={onSelect} error={error} sbs={SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null}
-          resizable />
+        <>
+          <ShapeTitle label={shapeLabel(state.shape)} sbs={SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null} />
+          <Hud panels={panels} onSelect={onSelect} error={error} sbs={SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null}
+            resizable />
+        </>
       )}
     </>
   );

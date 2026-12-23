@@ -12,6 +12,7 @@
   --ui-panel-pad: 10px;
   --ui-indent: 16px; /* an open group's settings or a dropdown's choices */
   --ui-field-h: calc(30px * var(--text-scale)); /* a field's least height (more only if a slider's track wraps beneath); a corner toggle is this square */
+  --ui-icon: calc(20px * var(--text-scale)); /* every field icon, the corner toggles' too */
   --ui-radius: 8px;
   --ui-panel-radius: 12px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -157,6 +158,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 .menu-option .option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon { display: inline-flex; flex: none; align-items: center; line-height: 0; }
 .icon svg { display: block; }
+.menu-btn > .icon svg, .hud .collapse .icon svg { width: var(--ui-icon); height: var(--ui-icon); } /* fields' and corner toggles' icons (threejs-ui ICONS.md) */
 
 .note { margin: var(--ui-gap) 0 0; color: var(--muted); font-size: calc(12px * var(--text-scale)); line-height: 1.45; }
 
@@ -237,3 +239,28 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; background: rgba(0, 0, 0, 0.25); pointer-events: none; }
 [data-pad-focus] { background: rgba(90, 160, 255, 0.42) !important; border-color: rgba(90, 160, 255, 0.9) !important; outline: 2px solid #5aa0ff; outline-offset: -2px; }
 .sbs-eyes { z-index: 2; } /* (3D: SBS: the panels' copies above the dimming too) */
+
+/* the shape's name and Schläfli symbol, centred at the top (ShapeTitle) */
+.shape-title {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  max-width: calc(100vw - 24px);
+  padding: var(--ui-pad-y) calc(2 * var(--ui-pad-x));
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-panel-radius);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  font-size: calc(14px * var(--text-scale)); /* (as the panels' text) */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.shape-title-eyes { position: fixed; inset: 0; display: flex; pointer-events: none; z-index: 1; }
+.shape-title-eye { position: relative; flex: 1; overflow: hidden; }
+.shape-title-eye .shape-title { position: absolute; max-width: calc(100% - 24px); }
+.shape-title-eyes.half .shape-title { transform: translateX(-50%) scaleX(0.5); }

@@ -11,6 +11,7 @@ import { XRPanel } from './XRMenuPanel.jsx';
 import { useControllerGrips } from './Grab.jsx';
 import { SOLID_BACKGROUND } from './menu.js';
 import { SmoothDolly } from './SmoothDolly.jsx';
+import { MouseTurns } from './MouseTurns.jsx';
 import { advanceWaves, createFaceMaterial, isSeeThrough } from './faceLooks.js';
 import { FramePacing } from './FramePacing.jsx';
 import { Edges } from './Edges.jsx';
@@ -252,8 +253,12 @@ function PolytopeView({ model, poly, look, edges, speed, visible, showShadow, in
   );
 }
 
-/** The windowed view's mouse: left-drag pans, middle-drag zooms, right-drag orbits. */
-const MOUSE_BUTTONS = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+/**
+ * The windowed view's mouse: left-drag orbits you around the point looked at, right-drag turns the
+ * view where you stand, Shift + right-drag swings the shape around you (all three MouseTurns, so not
+ * here: the orbits go on over the poles); middle-drag pans; the wheel zooms (eased: SmoothDolly).
+ */
+const MOUSE_BUTTONS = { MIDDLE: THREE.MOUSE.PAN };
 
 const _head = new THREE.Vector3();
 
@@ -373,14 +378,15 @@ export default function Scene({ poly, state, actions, panels, onSelect, menuOver
       </Player>
       {inSession && hasControllers && state.controllerGuide && <ControllerGuide textSize={state.textSize} />}
       {immersive && !hasControllers && <GazeReticle />}
-      <GamepadControls enabled={!inSession && !state.handheld} options={options} onSelect={onSelect} actions={actions} />
+      <GamepadControls enabled={!inSession && !state.handheld} options={options} onSelect={onSelect} actions={actions} model={model} />
       {state.handheld ? (
         <CardboardRig split={state.stereo} />
       ) : (
         <IfInSessionMode deny={['immersive-vr', 'immersive-ar']}>
-          {/* left-drag pans, right-drag orbits (as physics-sandbox-threejs's), middle-drag zooms */}
+          {/* (see MOUSE_BUTTONS) */}
           <OrbitControls makeDefault target={POLY_POSITION} enableDamping minDistance={0.5} maxDistance={20} mouseButtons={MOUSE_BUTTONS} />
           <SmoothDolly />
+          <MouseTurns model={model} />
         </IfInSessionMode>
       )}
     </>

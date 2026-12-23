@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MENU_TOGGLE, focusables, slideEndId, slideId } from './menu.js';
 import { playTick } from './sound.js';
 import { takeGyro } from './gyro.js';
+import { look, orbit } from './viewTurns.js';
 
 // A gamepad, windowed (standard mapping; in XR the controllers are the gamepads, see Grab.jsx and
 // Scene.jsx's Player). The sticks as physics-sandbox-threejs's Gamepad.jsx:
@@ -13,7 +14,8 @@ import { takeGyro } from './gyro.js';
 // - Controls → Gyro Turning: turning the pad itself turns and tilts the view as the right stick
 //   looks round (gyro.js, gyroUse); not while a menu has the focus.
 // - A: the next shape. The D-pad's left / right: the shape before / after (as the arrow keys).
-// - X: Rotate on / off. Y: 2D Shadow on / off. View (Select, Back, Share): show / hide the shape.
+// - X: Rotate on / off. Y: 2D Shadow on / off. View (Select, Back, Share) or R3 (the right stick
+//   pressed in): switches the right stick between looking round and orbiting the shape (circling it).
 // - Start opens Options and steps into it, its gear lit; pressed again (open), it closes Options.
 //   Stepping: the D-pad or the left stick up and down (round from the bottom to the gear, and back),
 //   left / right set a slider, A presses what's lit, B goes up a level (closes the group or dropdown
@@ -25,12 +27,11 @@ const DEAD_ZONE = 0.15;
 const MOVE_SPEED = 1.5; // m/s at full tilt
 const SPRINT = 2; // L3 held: moving this many times as fast
 const LOOK_RATE = 1.5; // radians per second at full tilt
-const PITCH_LIMIT = 0.05; // radians: the view looks no nearer straight up or down than this
 const MENU_TILT = 0.6; // a stick tilted this far steps (as Grab.jsx's)...
 const MENU_REPEAT = [0.4, 0.12]; // ...again after this long held, then this often
 // the standard mapping's buttons
 const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, view: 8, start: 9, L3: 10, R3: 11, up: 12, down: 13, left: 14, right: 15 };
-const EDGES = ['A', 'B', 'X', 'Y', 'view', 'start', 'up', 'down', 'left', 'right']; // (the buttons whose presses are read, not their holding)
+const EDGES = ['A', 'B', 'X', 'Y', 'view', 'R3', 'start', 'up', 'down', 'left', 'right']; // (the buttons whose presses are read, not their holding)
 
 /** Controls → Gyro Turning, as App.jsx last drew it: { on (and a gyro found, windowed), sensitivity }. */
 export const gyroUse = { on: false, sensitivity: 1 };
@@ -102,44 +103,27 @@ const buttonsOf = (pad) => Object.fromEntries(EDGES.map((b) => [b, pad[b]]));
 
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
-const _up = new THREE.Vector3(0, 1, 0);
-const _offset = new THREE.Vector3();
-const _q = new THREE.Quaternion();
 const _move = new THREE.Vector3();
 
-/** The way the camera faces, level, and its right: into `_forward`, `_right`. */
+/** The way the camera faces, level, and its right (either way up: camera.up is ±Y, see viewTurns.js): into `_forward`, `_right`. */
 function levelAxes(camera) {
   camera.getWorldDirection(_forward);
   _forward.y = 0;
   if (_forward.lengthSq() < 1e-8) _forward.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0);
   _forward.normalize();
-  _right.crossVectors(_forward, _up).normalize();
+  _right.crossVectors(_forward, camera.up).normalize();
 }
 
-/**
- * The view turned where it stands: `yaw` radians to the left, `pitch` up (kept short of straight
- * up and down), the point looked at (`controls.target`) turned about the camera.
- */
-function look(camera, controls, yaw, pitch) {
-  _offset.subVectors(controls.target, camera.position);
-  if (yaw) _offset.applyQuaternion(_q.setFromAxisAngle(_up, yaw));
-  if (pitch) {
-    const angle = _offset.angleTo(_up); // (from straight up)
-    const turned = THREE.MathUtils.clamp(angle - pitch, PITCH_LIMIT, Math.PI - PITCH_LIMIT);
-    levelAxes(camera);
-    _offset.applyQuaternion(_q.setFromAxisAngle(_right, angle - turned));
-  }
-  controls.target.copy(camera.position).add(_offset);
-}
 
 /**
  * The gamepad, windowed (`enabled`). `options`: Options' template (menu.js optionsPanel);
  * `onSelect(id)`: its buttons' dispatcher; `actions`: App.jsx's (the shapes, Rotate, …).
  */
-export function GamepadControls({ enabled, options, onSelect, actions }) {
+export function GamepadControls({ enabled, options, onSelect, actions, model }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls); // (OrbitControls, makeDefault)
   const was = useRef({}); // the buttons last frame
+  const orbiting = useRef(false); // the right stick orbits the shape (View switches), or looks round
   const steps = useRef({});
   const sliding = useRef(null);
   const wasOpen = useRef(false);
@@ -264,7 +248,7 @@ export function GamepadControls({ enabled, options, onSelect, actions }) {
       if (pressedNow('left')) actions.prevShape();
       if (pressedNow('X')) actions.togglePause();
       if (pressedNow('Y')) actions.toggleShadow();
-      if (pressedNow('view')) actions.togglePolytope();
+      if (pressedNow('view') || pressedNow('R3')) orbiting.current = !orbiting.current;
       // you: moved about and looking round
       const rise = (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
       if (controls && (pad.ls.x || pad.ls.y || pad.rs.x || pad.rs.y || rise)) {
@@ -273,11 +257,13 @@ export function GamepadControls({ enabled, options, onSelect, actions }) {
           .set(0, 0, 0)
           .addScaledVector(_right, pad.ls.x)
           .addScaledVector(_forward, -pad.ls.y)
-          .addScaledVector(_up, rise)
+          .addScaledVector(camera.up, rise) // (up the screen, either way up)
           .multiplyScalar(MOVE_SPEED * (pad.L3 ? SPRINT : 1) * dt);
         camera.position.add(_move);
         controls.target.add(_move); // (the point looked at with it, so the view doesn't turn)
-        look(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
+        const yaw = -pad.rs.x * LOOK_RATE * dt, pitch = -pad.rs.y * LOOK_RATE * dt;
+        if (orbiting.current && model?.current && (yaw || pitch)) orbit(camera, controls, model.current.position, yaw, pitch);
+        else look(camera, controls, yaw, pitch);
         controls.update();
       }
     }

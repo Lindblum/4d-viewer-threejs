@@ -220,33 +220,35 @@ function settingsById(state, env) {
     // --- Controls: a gamepad's gyro turns and tilts the view, beside the right stick (gyro.js; as physics-sandbox-threejs) ---
     {
       id: 'gyroTurning',
-      label: `Gyro Turning: ${gyro.name ? (state.gyroTurning ? 'On' : 'Off') : 'No Gyro Found'}`,
-      icon: state.gyroTurning && gyro.name ? 'gyroOn' : 'gyroOff',
-      disabled: !gyro.name || inXRView,
+      label: `Gyro Turning: ${state.gyroTurning ? 'On' : 'Off'}`,
+      icon: state.gyroTurning ? 'gyroOn' : 'gyroOff',
+      disabled: !gyro.supported || inXRView, // (on first, then Gyro Controller and Gyro Sensitivity)
       title: inXRView
         ? 'Not in XR'
         : gyro.name
           ? 'Turning the gamepad turns and tilts the view, as the right stick does'
           : gyro.supported
-            ? 'No gyro found in a gamepad: Find Gyro Controller picks one (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)'
+            ? state.gyroTurning ? 'No gyro found yet: Gyro Controller picks one (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)' : 'Turn on, then Gyro Controller picks the gamepad (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)'
             : noWebHID,
+    },
+    {
+      id: 'findGyro',
+      label: gyro.name ? `Gyro Controller: ${gyro.name}` : gyro.status ? `Gyro Controller: ${gyro.status}` : 'Gyro Controller',
+      icon: 'gyroOn',
+      disabled: !gyro.supported || !state.gyroTurning || inXRView,
+      title: !state.gyroTurning && gyro.supported
+        ? 'Turn Gyro Turning on first'
+        : gyro.supported
+          ? "Browsers don't pass a gamepad's gyro on: click here and pick the controller (PlayStation 4 or 5, Switch Pro) to read it directly. Once picked, it's found again by itself"
+          : noWebHID,
     },
     {
       id: 'gyroSensitivity',
       label: `Gyro Sensitivity: ${percent(state.gyroSensitivity)}`,
       icon: 'gyroOn',
       slider: { ...GYRO_SENSITIVITY, value: state.gyroSensitivity },
-      disabled: !gyro.name || inXRView,
-      title: gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
-    },
-    {
-      id: 'findGyro',
-      label: gyro.name ? `Gyro Controller: ${gyro.name}` : gyro.status ? `Find Gyro Controller: ${gyro.status}` : 'Find Gyro Controller',
-      icon: 'gyroOn',
-      disabled: !gyro.supported || inXRView,
-      title: gyro.supported
-        ? "Browsers don't pass a gamepad's gyro on: click here and pick the controller (PlayStation 4 or 5, Switch Pro) to read it directly. Once picked, it's found again by itself"
-        : noWebHID,
+      disabled: !gyro.name || !state.gyroTurning || inXRView,
+      title: !state.gyroTurning ? 'Turn Gyro Turning on first' : gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
     },
     {
       id: 'shape',
@@ -374,7 +376,8 @@ function viewUnavailableReason(view, env) {
   return env.checking ? 'Checking for WebXR…' : "WebXR isn't available here. Open the page in a headset browser over HTTPS for XR.";
 }
 
-const shapeLabel = (shape) => `${shape.name} ${shape.schlafli}`;
+/** A shape's name and Schläfli symbol, e.g. `Tesseract {4,3,3}` (Shape's label, and the title at the top). */
+export const shapeLabel = (shape) => `${shape.name} ${shape.schlafli}`;
 
 /**
  * Every label the settings can show in this environment, so both panels can
@@ -411,7 +414,7 @@ function labelSets(env) {
   // the gyro's, whatever's connected
   labels.add('Gyro Turning: No Gyro Found');
   labels.add(`Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`);
-  labels.add('Find Gyro Controller: No Gyro in It');
+  labels.add('Gyro Controller: No Gyro in It');
   labels.add('Gyro Controller: PS4-Style Controller');
   return { labels: [...labels], sliderNames: [...sliderNames] };
 }

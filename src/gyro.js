@@ -1,4 +1,4 @@
-// A gamepad's gyro, for Controls → Gyro Aiming. The Gamepad API gives no motion sensors (bar an old
+// A gamepad's gyro, for Controls → Gyro Turning. The Gamepad API gives no motion sensors (bar an old
 // Firefox extension, `pad.pose`, read here too where it exists), so the controller is read
 // directly over WebHID (Chrome, Edge): DualShock 4, DualSense (Edge too) and Switch Pro /
 // Joy-Con, and any other gamepad that sends a DualShock 4's report (generic PS4 controllers in
