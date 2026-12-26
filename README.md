@@ -28,6 +28,9 @@ npm run build      # static site in dist/ (relative paths, any host)
 | Edges | Off, Glow, Glass, Chrome |
 | 2D Shadow, Rotate | On / Off |
 
+- **Performance**: the gauge button (top left, last; in XR on the left controller, above View) shows frame rate, CPU and GPU load, draw calls, triangles, resolution and cache; it never pauses anything, and stays as you left it.
+- **Header Label**, top middle (in XR, low in front of your chest): the view, orbit and input icons, then the shape's name and Schläfli symbol.
+
 ## Controls
 
 | | Desktop | XR |

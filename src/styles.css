@@ -229,7 +229,9 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 }
 
 /* Options → Controls: the drawing of what the input last touched does (controlsGuide.js) */
-.controls-guide svg { display: block; width: 100%; max-width: 420px; height: auto; } /* (wider, its text would outgrow the menu's) */
+/* Controls' drawing: in a well, as every read-only panel, indented as the settings above it */
+.controls-guide { padding: var(--ui-pad-x); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--ui-radius); background: rgba(0, 0, 0, 0.22); }
+.controls-guide svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; } /* (wider, its text would outgrow the menu's) */
 
 /* Options' button lit as the page starts (focused): physics-sandbox's lit blue, not the browser's ring (threejs-ui) */
 .hud button.collapse:focus-visible { background: rgba(90, 160, 255, 0.42); border-color: rgba(90, 160, 255, 0.9); outline: 2px solid #5aa0ff; outline-offset: -2px; }
@@ -240,27 +242,73 @@ body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; bac
 [data-pad-focus] { background: rgba(90, 160, 255, 0.42) !important; border-color: rgba(90, 160, 255, 0.9) !important; outline: 2px solid #5aa0ff; outline-offset: -2px; }
 .sbs-eyes { z-index: 2; } /* (3D: SBS: the panels' copies above the dimming too) */
 
-/* the shape's name and Schläfli symbol, centred at the top (ShapeTitle) */
-.shape-title {
+/* the Header Label (threejs-ui README): its mode icons, then the app's text, centred at the top (HeaderLabel.jsx) */
+.header-label {
+  display: flex;
+  align-items: center;
+  line-height: 1; /* (icons and text, their boxes the same middle) */
+  gap: var(--ui-gap);
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 1;
   max-width: calc(100vw - 24px);
-  padding: var(--ui-pad-y) calc(2 * var(--ui-pad-x));
-  background: var(--panel);
+  min-height: var(--ui-field-h);
+  padding: 0 var(--ui-pad-x);
+  background: rgba(10, 14, 28, 0.85);
   border: 1px solid var(--border);
-  border-radius: var(--ui-panel-radius);
+  border-radius: var(--ui-radius);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--text);
   font-size: calc(14px * var(--text-scale)); /* (as the panels' text) */
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
 }
-.shape-title-eyes { position: fixed; inset: 0; display: flex; pointer-events: none; z-index: 1; }
-.shape-title-eye { position: relative; flex: 1; overflow: hidden; }
-.shape-title-eye .shape-title { position: absolute; max-width: calc(100% - 24px); }
-.shape-title-eyes.half .shape-title { transform: translateX(-50%) scaleX(0.5); }
+.header-icons {
+  display: flex;
+  align-items: center;
+  align-self: stretch; /* (the divider the label's height, less its padding) */
+  margin: 5px 0;
+  gap: 4px;
+  padding-right: var(--ui-gap);
+  border-right: 1px solid var(--border);
+}
+.header-icons .icon svg { display: block; }
+.header-text { min-width: 0; padding: 3px 0; overflow: hidden; text-overflow: ellipsis; }
+.header-text + .header-text { padding-left: var(--ui-gap); border-left: 1px solid var(--border); }
+.header-label-eyes { position: fixed; inset: 0; display: flex; pointer-events: none; z-index: 1; }
+.header-label-eye { position: relative; flex: 1; overflow: hidden; }
+.header-label-eye .header-label { position: absolute; max-width: calc(100% - 24px); }
+.header-label-eyes.half .header-label { max-width: calc(200% - 48px); transform: translateX(-50%) scaleX(0.5); }
+
+/* A well (Options → About), read-only: darkened and framed; names dimmed, values beside them, wrapping (as earth-threejs's); About's text can be selected, to copy the version */
+.menu-well {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: calc(var(--ui-pad-x) * 2);
+  row-gap: 2px;
+  contain: inline-size; /* (long text wraps; it doesn't widen the panel) */
+  padding: var(--ui-pad-y) var(--ui-pad-x);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--ui-radius);
+  background: rgba(0, 0, 0, 0.22);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.4;
+}
+.menu-well .well-name { color: var(--muted); font-weight: 600; }
+.menu-well .well-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.menu-well .well-value.metered { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-pad-x); }
+.menu-well .well-value.warn { color: #ff8a8a; }
+/* a row's bar (the Performance panel's): reddish while the figure's bad */
+.menu-meter { flex: 0 1 auto; width: calc(120px * var(--text-scale)); height: calc(8px * var(--text-scale)); border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.menu-meter > span { display: block; height: 100%; border-radius: inherit; background: #5aa0ff; transition: width 0.5s linear, background-color 0.3s; }
+.well-value.warn .menu-meter > span { background: #ff5a5a; }
+/* the Performance panel is kept whole while Options scrolls (a very short window aside) */
+@media (min-height: 500px) { .hud[data-panel='performance'] { flex-shrink: 0; } }
+.menu-well.selectable { user-select: text; cursor: text; }
+.menu-well a { color: #8fbcff; border-radius: 3px; text-underline-offset: 2px; }
+.menu-well a:hover { color: #fff; }
+.menu-well a:focus-visible { outline: 2px solid #5aa0ff; outline-offset: 2px; }

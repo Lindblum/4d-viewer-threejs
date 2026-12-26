@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MENU_TOGGLE, focusables, slideEndId, slideId } from './menu.js';
+import { stepCell } from './stepCell.js';
+import { PERFORMANCE_TOGGLE } from './perf.js';
 import { playTick } from './sound.js';
 import { takeGyro } from './gyro.js';
 import { look, orbit } from './viewTurns.js';
@@ -149,6 +151,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
   useEffect(() => {
     if (!enabled) return;
     const onDown = (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-panel="performance"]')) return; // (it never takes the focus, nor from Options)
       const stack = e.target instanceof Element && e.target.closest('.hud-stack');
       if (!stack) {
         if (padMenu.active) unfocus();
@@ -219,12 +222,12 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
       }
     } else if (padMenu.active && options?.open) {
       // stepping through Options
-      const list = focusables(options);
+      const list = [...focusables(options), { id: PERFORMANCE_TOGGLE, parent: null, row: Infinity, x: 0 }]; // (the Performance panel's button, beneath: the pad's way to it)
       let i = list.findIndex((f) => f.id === padMenu.id);
       if (i < 0) i = 0; // (just opened: its gear, top left)
       const dy = step('y', (pad.down ? 1 : pad.up ? -1 : 0) || (pad.ls.y > MENU_TILT ? 1 : pad.ls.y < -MENU_TILT ? -1 : 0));
       if (dy && list.length) {
-        const next = (i + dy + list.length) % list.length; // (round from the bottom to the top, and back)
+        const next = stepCell(list, i, dy < 0 ? 'up' : 'down'); // (a row of choices at a time, keeping to the column; round from the bottom to the top, and back)
         if (next !== i) playTick();
         i = next;
       }
@@ -237,6 +240,11 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
           onSelect(slideId(at.id, v));
           sliding.current = at.id;
         }
+      } else if (dx && at) {
+        // choices two to a row: across
+        const next = stepCell(list, i, dx < 0 ? 'left' : 'right');
+        if (next !== i) playTick();
+        at = list[(i = next)];
       }
       if (!dx && !steps.current.x?.dir && sliding.current) {
         onSelect(slideEndId(sliding.current)); // (let go: Text Size and XR Resolution take it now)

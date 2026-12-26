@@ -1,3 +1,4 @@
+import { PAD as WELL_PAD, drawWell, drawWellFrame, layoutWell } from './wellCanvas.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -63,6 +64,7 @@ function iconImage(name, onLoad) {
 const BUTTON_FONT = `500 34px ${FONT}`;
 const TITLE_FONT = `650 46px ${FONT}`;
 const INSET = 18; // icon from the button's left edge, text from its right
+const METER_EASE = 6; // per second: a well's bar eases to its value
 const VALUE_GAP = 40; // at least this between a setting's name and its value
 const TRAILING = 36; // a dropdown's chevron, at the right edge
 // a dropdown's choices: two to a row beneath its button, indented
@@ -130,6 +132,13 @@ function layout(toggleId, open, items, lines, panelW, lists = true) {
   const place = (list, x) => {
     const w = panelW - PAD - x;
     for (const item of list) {
+      if (item.well) {
+        // About: a box to read (nothing to press)
+        const well = layoutWell(item.well, w);
+        rects.push({ id: item.id, well, x, y, w, h: well.h });
+        y += well.h + GAP;
+        continue;
+      }
       rects.push({ id: item.id, item, x, y, w, h: BUTTON_H });
       y += BUTTON_H + GAP;
       if (!lists) continue;
@@ -138,7 +147,7 @@ function layout(toggleId, open, items, lines, panelW, lists = true) {
         // Options → Controls' drawing, the group's width, as tall as it scales to (nothing to press)
         const gx = x + OPTION_INDENT;
         const gw = panelW - PAD - gx;
-        const gh = Math.round((gw * item.group.guide.height) / item.group.guide.width);
+        const gh = Math.round(((gw - 2 * WELL_PAD) * item.group.guide.height) / item.group.guide.width) + 2 * WELL_PAD; // (in a well, padded)
         rects.push({ id: `guide:${item.id}`, guide: item.group.guide, x: gx, y, w: gw, h: gh });
         y += gh + GAP;
       }
@@ -248,12 +257,30 @@ export function XRPanel({ panel, onSelect, groupRef }) {
   const [pointerKey, setPointerKey] = useState(null);
   const [gazeKey, setGazeKey] = useState(null);
   const [iconsLoaded, setIconsLoaded] = useState(0);
+  // the wells' bars (the Performance panel's), as drawn: eased toward their values each frame, redrawn while they move
+  const meters = useRef(new Map()); // "item id:row's name" -> the value drawn
+  const [meterTick, setMeterTick] = useState(0);
+  useFrame((_, dt) => {
+    let moved = false;
+    for (const item of open ? items : []) {
+      for (const [name, , { meter } = {}] of item.well ?? []) {
+        if (meter == null) continue;
+        const key = `${item.id}:${name}`;
+        const shown = meters.current.get(key) ?? meter;
+        const next = Math.abs(meter - shown) < 0.002 ? meter : shown + (meter - shown) * (1 - Math.exp(-dt * METER_EASE));
+        if (next !== shown) moved = true;
+        meters.current.set(key, next);
+      }
+    }
+    if (moved) setMeterTick((n) => n + 1);
+  });
   const lines = status ? 1 : 0;
   const panelW = useMemo(() => {
     const settings = settingItems(items);
     const choices = settings.flatMap((item) => item.dropdown?.options ?? []);
     const sliderLabels = (labels ?? []).filter((l) => settings.some((i) => i.slider && splitLabel(i.label).name === splitLabel(l).name));
-    return panelWidth(title, labels ?? settings.map((i) => i.label), choices, sliderLabels);
+    const bars = items.some((i) => i.well) ? (labels ?? []).filter((l) => panel.sliderNames?.includes(splitLabel(l).name)) : []; // (a well's rows with bars: named by the panel, being no settings)
+    return panelWidth(title, labels ?? settings.map((i) => i.label), choices, [...sliderLabels, ...bars]);
   }, [title, labels, items]);
   // { w, h } in canvas px, dragged to with the grip: the width, and the height it may grow to
   const [size, setSize] = useState(null);
@@ -341,9 +368,16 @@ export function XRPanel({ panel, onSelect, groupRef }) {
     ctx.translate(0, -scrollTop);
     for (const r of rects.slice(1)) {
       if (r.y + r.h < viewTop + scrollTop || r.y > viewBottom + scrollTop) continue;
+      if (r.well) {
+        drawWell(ctx, r, r.well, (name) => meters.current.get(`${r.id}:${name}`));
+        continue;
+      }
       if (r.guide) {
-        const img = guideImage(r.guide, r.w, redraw);
-        if (img.complete && img.naturalWidth) ctx.drawImage(img, r.x, r.y, r.w, r.h);
+        // (in a well, padded)
+        drawWellFrame(ctx, r);
+        const w = r.w - 2 * WELL_PAD;
+        const img = guideImage(r.guide, w, redraw);
+        if (img.complete && img.naturalWidth) ctx.drawImage(img, r.x + WELL_PAD, r.y + WELL_PAD, w, r.h - 2 * WELL_PAD);
         continue;
       }
       if (r.option) {
@@ -474,7 +508,7 @@ export function XRPanel({ panel, onSelect, groupRef }) {
       }
     }
     texture.needsUpdate = true;
-  }, [canvas, texture, width, height, rects, open, title, status, hovered, iconsLoaded, scrollTop, scrollMax, bar, viewTop, viewBottom]);
+  }, [canvas, texture, width, height, rects, open, title, status, hovered, iconsLoaded, meterTick, scrollTop, scrollMax, bar, viewTop, viewBottom]);
 
   /** The control at canvas px (px, py): the gear, a scroll control, or a setting or choice in view. */
   const controlAt = (px, py) => {
@@ -484,7 +518,7 @@ export function XRPanel({ panel, onSelect, groupRef }) {
     if (bar) for (const q of [bar.up, bar.down, bar.track]) if (inside(q)) return q.id;
     if (py < viewTop || py > viewBottom) return null;
     const r = rects.slice(1).find((q) => inside(q, q.y - scrollTop));
-    if (!r || r.guide || r.item?.disabled || r.option?.disabled) return null;
+    if (!r || r.guide || r.well || r.item?.disabled || r.option?.disabled) return null;
     // a slider's track (or a little left of it): the value there
     if (r.item?.slider && px >= sliderTrack(r).x0 - 2 * KNOB) return slideId(r.id, sliderValueAt(r.item, r, px));
     return r.id;

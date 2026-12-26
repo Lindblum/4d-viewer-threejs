@@ -79,6 +79,25 @@ function createMetalMaterial(color, envMap, opacity) {
   return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: 0.18, envMap, opacity, transparent: fading, depthWrite: !fading });
 }
 
+/**
+ * A neutral studio for Chrome and Glass to reflect, made once per renderer and
+ * kept as long as it. (Not disposed in an effect's cleanup: StrictMode runs that
+ * once at mount, and a disposed render target's texture stays empty: black.)
+ */
+const studios = new WeakMap();
+function studioFor(gl) {
+  let studio = studios.get(gl);
+  if (!studio) {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    studio = pmrem.fromScene(room, 0.04);
+    room.dispose();
+    pmrem.dispose();
+    studios.set(gl, studio);
+  }
+  return studio;
+}
+
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _mid = new THREE.Vector3();
@@ -94,16 +113,7 @@ export function Edges({ poly, look, opacity = 1 }) {
   const tubes = useRef(null);
   const joints = useRef(null);
 
-  // a neutral studio for the metals, made once per renderer
-  const studio = useMemo(() => {
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const room = new RoomEnvironment();
-    const target = pmrem.fromScene(room, 0.04);
-    room.dispose();
-    pmrem.dispose();
-    return target;
-  }, [gl]);
-  useEffect(() => () => studio.dispose(), [studio]);
+  const studio = studioFor(gl);
 
   const material = useMemo(() => {
     if (look === 'glow') return createGlowMaterial(opacity);
@@ -117,6 +127,11 @@ export function Edges({ poly, look, opacity = 1 }) {
   const jointGeometry = useMemo(() => new THREE.SphereGeometry(1, 16, 12), []);
   useEffect(() => () => tubeGeometry.dispose(), [tubeGeometry]);
   useEffect(() => () => jointGeometry.dispose(), [jointGeometry]);
+
+  // Centred just as the faces are, so three sorts both at the same depth and draws
+  // them in the order made: faces, then edges. (Its own sphere, taken from the first
+  // frame's instances, is a hair off centre: the faces could then cover the edges.)
+  const bounds = useMemo(() => new THREE.Sphere(new THREE.Vector3(), poly.radius * 1.1), [poly]);
 
   useFrame(() => {
     const radius = tubeRadius(poly) * (look === 'glow' ? GLOW_WIDTH : 1);
@@ -154,6 +169,7 @@ export function Edges({ poly, look, opacity = 1 }) {
         key={`tubes-${poly.shape.id}`}
         ref={tubes}
         args={[tubeGeometry, material, poly.edges.length]}
+        boundingSphere={bounds}
         frustumCulled={false}
         raycast={() => null}
       />
@@ -161,6 +177,7 @@ export function Edges({ poly, look, opacity = 1 }) {
         key={`joints-${poly.shape.id}`}
         ref={joints}
         args={[jointGeometry, material, poly.vertexCount]}
+        boundingSphere={bounds}
         frustumCulled={false}
         raycast={() => null}
       />

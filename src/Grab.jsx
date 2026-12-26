@@ -5,8 +5,8 @@ import { applyGrips, pulse, readControllers } from './grip.js';
 
 // Touch controller grips and the XR panels, as in grid-game-threejs.
 //
-// The panels (the options menu and the View panel) dock on a controller,
-// stacked upward, the View panel nearest it, tipped toward the eyes. A grip
+// The panels (the options menu, the Performance panel and the View panel) dock on a controller,
+// stacked upward, the View panel nearest it, Performance next, tipped toward the eyes. A grip
 // pressed while that controller points at a panel, or touches it, takes the
 // panel off its dock and holds it rigidly; let go near the other controller
 // it docks there, anywhere else it stays put (travelling with the player).
@@ -33,7 +33,7 @@ const BUZZ_EVERY = 0.05; // seconds between pulses, so they overlap into a stead
 const PULSE = { grab: [0.6, 50], detach: [0.4, 30], dock: [0.9, 80], zone: [0.25, 20] }; // [strength, ms]
 
 /** Docked on one controller, the panels stand stacked upward in this order (the first nearest it). */
-const DOCK_STACK = ['view', 'menu'];
+const DOCK_STACK = ['view', 'performance', 'menu'];
 // in the controller's pointing frame (-Z forward, +Y up): the stack stands on
 // its hand's anchor, the first panel's button over the controller, its faces
 // tipped up toward the eyes. On the left hand: 1 cm left, 6 cm up, 2 cm back,
@@ -88,7 +88,7 @@ function rotationAbout(origin, axis, angle) {
 /**
  * Grip controls for the model and the panels. `model` and `origin` (the
  * XROrigin the controllers are tracked relative to, and the panels' parent)
- * are refs; `panels`: { menu, view }, refs to the panels' groups; `home`:
+ * are refs; `panels`: { menu, performance, view }, refs to the panels' groups; `home`:
  * the menu's { position, rotation } without controllers, `homeScale` its
  * scale there; `textSize`: Accessibility → Text Size (the panels that much
  * bigger). Returns a ref to which hands' grips hold something now
@@ -97,7 +97,7 @@ function rotationAbout(origin, axis, angle) {
 export function useControllerGrips({ model, panels, origin, poly, textSize, home, homeScale }) {
   const gl = useThree((s) => s.gl);
   const grabs = useRef({}); // hand -> { target: 'model' } | { target: 'panel', key, offset, point, size, grow, zone } | { target: 'none' }
-  const docks = useRef({ menu: { dock: 'left' }, view: { dock: 'left' } }); // key -> { dock: hand | null, on, fly }
+  const docks = useRef({ menu: { dock: 'left' }, view: { dock: 'left' }, performance: { dock: 'left' } }); // key -> { dock: hand | null, on, fly }
   const taps = useRef({}); // hand -> { pressedAt, tappedAt, count }
   const pressed = useRef({});
   const lastModel = useRef({}); // positions of the hands holding the model, last frame
@@ -304,7 +304,7 @@ export function useControllerGrips({ model, panels, origin, poly, textSize, home
       const g = groupOf(key);
       const d = docks.current[key];
       if (!g) continue;
-      if (key === 'view') g.visible = !gaze; // (it leaves XR: only where a controller can press it)
+      if (key !== 'menu') g.visible = !gaze; // (only where a controller can press them)
       if (HANDS.some((hand) => grabs.current[hand]?.key === key) || !d.dock) continue;
       if (gaze) {
         if (key === 'menu') {

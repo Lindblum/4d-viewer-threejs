@@ -4,6 +4,7 @@
 // dropdown opens a list of choices beneath it (a chevron on its right); a
 // slider sets a value along its track; the rest toggle when pressed.
 
+import { ABOUT_LINKS, LINK_PREFIX, aboutRows } from './about.js';
 import { SHAPES } from './polytopeGeometry.js';
 import { FACE_LOOKS, FACE_LOOK_LABELS } from './faceLooks.js';
 import { EDGE_LOOKS, EDGE_LOOK_LABELS } from './Edges.jsx';
@@ -69,7 +70,7 @@ const VIEW_LABELS = {
   phoneAR: 'XR: Phone AR',
   phoneViewer: 'XR: Phone Viewer',
 };
-const VIEW_ICONS = { normal: 'monitor', sbs: 'monitorSbs', sbsFull: 'monitorSbsFull', hmd: 'vr', phoneAR: 'phone', phoneViewer: 'phoneViewer' };
+export const VIEW_ICONS = { normal: 'monitor', sbs: 'monitorSbs', sbsFull: 'monitorSbsFull', hmd: 'vr', phoneAR: 'phone', phoneViewer: 'phoneViewer' };
 
 /**
  * The views this device can show. `env`: { phone, headset, xrSupported }.
@@ -157,16 +158,26 @@ export function settingItems(items) {
 /**
  * What the gamepad can step to in `panel` (Gamepad.jsx), top to bottom as drawn: its toggle button,
  * and open, its items, the settings of its open groups and the choices of its open dropdowns, each
- * { id, parent (the open group or dropdown it's in, or null), slider? }. Disabled ones are skipped.
+ * { id, parent (the open group or dropdown it's in, or null), row, x (where it's drawn: see stepCell), slider? }.
+ * Disabled ones are skipped, their places kept.
  */
 export function focusables(panel) {
-  const out = [{ id: panel.toggle.id, parent: null }];
+  const out = [{ id: panel.toggle.id, parent: null, row: 0, x: 0 }];
+  let row = 0;
   if (!panel.open) return out;
   const walk = (items, parent) => {
     for (const item of items) {
       if (item.disabled) continue;
-      out.push({ id: item.id, parent, slider: item.slider });
-      if (item.dropdown?.open) for (const option of item.dropdown.options) if (!option.disabled) out.push({ id: option.id, parent: item.id });
+      if (item.well) {
+        for (const href of Object.values(item.links ?? {})) out.push({ id: `${LINK_PREFIX}${href}`, parent, row: ++row, x: 0 }); // (a well's for reading: only its links are stepped to)
+        continue;
+      }
+      out.push({ id: item.id, parent, row: ++row, x: 0, slider: item.slider });
+      if (item.dropdown?.open) {
+        // (two to a row, as both panels draw them)
+        item.dropdown.options.forEach((option, i) => !option.disabled && out.push({ id: option.id, parent: item.id, row: row + 1 + Math.floor(i / 2), x: i % 2 }));
+        row += Math.ceil(item.dropdown.options.length / 2);
+      }
       if (item.group?.open) walk(item.group.items, item.id);
     }
   };
@@ -182,7 +193,7 @@ export function pickedChoice(items, pickId) {
 }
 
 /**
- * Items: the groups Model, Controls, Display and Accessibility, { id, label, icon, group: { open, items } },
+ * Items: the groups Model, Controls, Display, Accessibility and About, { id, label, icon, group: { open, items } },
  * which, when open (in `state.groups`), list their settings beneath, indented like
  * a dropdown's choices. Settings: { id, label ("Name: Value", see splitLabel),
  * icon, disabled?, title?, dropdown?, slider? }. `slider`: { min, max, step, value }. `dropdown`: { open, options: [{ id,
@@ -207,6 +218,13 @@ export function menuItems(state, env) {
     controls,
     group('display', 'Display', 'display', ['view', 'stereoDepth', 'stereoConvergence', 'background', 'vsync', 'xrResolution']),
     group('accessibility', 'Accessibility', 'accessibility', ['volume', 'textSize', 'controllerGuide']),
+    {
+      // (read-only; its text can be selected, to copy the version)
+      id: 'about',
+      label: 'About',
+      icon: 'about',
+      group: { open: state.groups.includes('about'), items: [{ id: 'about:well', well: aboutRows(MENU_TITLE), links: env.inXR ? undefined : ABOUT_LINKS, selectable: true }] },
+    },
   ];
 }
 

@@ -13,6 +13,8 @@ import check from 'lineicons/assets/svgs/regular/check.svg?raw';
 import gamepad from 'lineicons/assets/svgs/regular/game-pad-modern-1.svg?raw';
 import volume from 'lineicons/assets/svgs/regular/volume-high.svg?raw';
 import volumeMute from 'lineicons/assets/svgs/regular/volume-mute.svg?raw';
+import gauge from 'lineicons/assets/svgs/regular/gauge-1.svg?raw';
+import mouse from 'lineicons/assets/svgs/regular/mouse-2.svg?raw';
 import { orbitObject, orbitUser } from './orbitIcons.js';
 
 // Lineicons ship with a fixed fill; recolour to follow the surrounding text
@@ -131,6 +133,13 @@ const accessibility = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" f
 <path d="M6.25 9.6h11.5M12 9.6v4.3M9.1 18.7l2.9-4.8 2.9 4.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
+// About: an i in a circle (the circle as Accessibility's; the same in every project)
+const about = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="9.6" stroke="currentColor" stroke-width="1.5"/>
+<circle cx="12" cy="7.5" r="1" fill="currentColor"/>
+<path d="M12 11.1v5.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`;
+
 // Text Size: a big A beside a small one (the same in every project)
 const textSize = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <path d="M2.75 19.25 8 4.75l5.25 14.5M4.6 14.25h6.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -169,7 +178,17 @@ const controllerGuideOff = recolour(gamepad).replace(
 // Controls → Gyro Turning: a gamepad, an arc above it turning (physics-sandbox-threejs's); off, struck through
 const gyro = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M7.2 11.2h9.6l3.84 1.44 1.92 5.2-2.4 2.4-4.32-2.6H8.16l-4.32 2.6-2.4-2.4 1.92-5.2ZM6 6.5a8.5 5 0 0 1 12 0M18 6.5l.4-2.6M18 6.5l-2.6-.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+// the input last touched, in the Header Label (threejs-ui ICONS.md): a tapping finger, a pair of controllers
+const inputIcon = (d) => `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="${d}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const inputTouch = inputIcon('M9.5 14.75V8.5a1.5 1.5 0 0 1 3 0v4.75l4.4.9a2 2 0 0 1 1.6 2.3l-.5 2.9a3 3 0 0 1-3 2.4h-2.6a3 3 0 0 1-2.4-1.2l-3.3-4.3a1.4 1.4 0 0 1 2.1-1.85ZM6.75 9.9a4.5 4.5 0 1 1 8.5 0');
+const inputXR = inputIcon('M10 7.25a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM6.25 7.25h.01M4.5 10.6l1.15 8.2a1.8 1.8 0 0 0 3.55-.5l-1-7.85M21.5 7.25a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM17.75 7.25h.01M19.5 10.6l-1.15 8.2a1.8 1.8 0 0 1-3.55-.5l1-7.85');
+
 const ICONS = {
+  inputMouse: recolour(mouse),
+  inputTouch,
+  inputPad: controls,
+  inputXR,
+  load: recolour(gauge), // the Performance panel (LI gauge-1)
   orbitUser, // Controls → Orbit: User
   orbitObject, // Controls → Orbit: Object
   soundOn: recolour(volume),
@@ -202,6 +221,7 @@ const ICONS = {
   dropdownOpen: recolour(chevronUp),
   check: recolour(check),
   accessibility,
+  about,
   controls,
   textSize,
   xrResolution,

@@ -5,6 +5,7 @@ import { IfInSessionMode, XROrigin, useXR, useXRControllerLocomotion } from '@re
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CameraBackground, CardboardRig } from './Cardboard.jsx';
+import { HeaderPlaque } from './HeaderPlaque.jsx';
 import { GazeReticle } from './Gaze.jsx';
 import { ControllerGuide } from './ControllerGuide.jsx';
 import { XRPanel } from './XRMenuPanel.jsx';
@@ -294,11 +295,12 @@ function Player({ model, panels, poly, textSize, homeScale, children }) {
 }
 
 /**
- * `panels`: the panels' template (Options, and the View panel where a
- * headset can be used; see menu.js), `onSelect(id)` for their buttons.
+ * `panels`: the panels' template ({ options, performance, and view where a
+ * headset can be used }; see menu.js, perf.js), `header`: the Header Label's
+ * { view (its icon), parts } in XR, `onSelect(id)` for their buttons.
  * `menuOverlay`: the page shows Options over the scene (Phone AR), so no panel in it.
  */
-export default function Scene({ poly, state, actions, panels, onSelect, menuOverlay, phone }) {
+export default function Scene({ poly, state, actions, panels, header, onSelect, menuOverlay, phone }) {
   const inSession = useXR((s) => s.mode === 'immersive-vr' || s.mode === 'immersive-ar');
   const inAR = useXR((s) => s.mode === 'immersive-ar');
   // a phone's AR session drawn as two lens-corrected eyes
@@ -316,8 +318,9 @@ export default function Scene({ poly, state, actions, panels, onSelect, menuOver
   const model = useRef(null);
   const menuPanel = useRef(null);
   const viewPanel = useRef(null);
-  const panelRefs = useMemo(() => ({ menu: menuPanel, view: viewPanel }), []);
-  const [options, view] = panels;
+  const performanceRef = useRef(null);
+  const panelRefs = useMemo(() => ({ menu: menuPanel, view: viewPanel, performance: performanceRef }), []);
+  const { options, view, performance: performancePanel } = panels;
   const polytopeProps = {
     model,
     inSession,
@@ -375,7 +378,9 @@ export default function Scene({ poly, state, actions, panels, onSelect, menuOver
       >
         {immersive && !menuOverlay && <XRPanel panel={options} onSelect={onSelect} groupRef={menuPanel} />}
         {inSession && view && <XRPanel panel={view} onSelect={onSelect} groupRef={viewPanel} />}
+        {inSession && <XRPanel panel={performancePanel} onSelect={onSelect} groupRef={performanceRef} />}
       </Player>
+      {immersive && <HeaderPlaque {...header} textSize={state.textSize} />}
       {inSession && hasControllers && state.controllerGuide && <ControllerGuide textSize={state.textSize} />}
       {immersive && !hasControllers && <GazeReticle />}
       <GamepadControls enabled={!inSession && !state.handheld} options={options} onSelect={onSelect} actions={actions} model={model} />

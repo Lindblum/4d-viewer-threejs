@@ -26,6 +26,12 @@ export const CONTROLS = {
       { keys: ['Enter', '/', 'Esc'], action: 'Options' },
     ],
   },
+  touch: {
+    tap: 'The shape: the next one',
+    drag: 'Orbit the shape',
+    pinch: 'Zoom',
+    twoDrag: 'Pan',
+  },
   pad: {
     L: 'Move around\nMenus: step',
     L3: 'Held: move 2× as fast',

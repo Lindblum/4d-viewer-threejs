@@ -1,9 +1,15 @@
+import Well from './Well.jsx';
+import { LINK_PREFIX, openLink } from './about.js';
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import Scene from './Scene.jsx';
 import Icon from './Icon.jsx';
+import { headerIcons } from './headerLabel.js';
+import { HeaderLabel } from './HeaderLabel.jsx';
+import { PERFORMANCE_TOGGLE, setPerf } from './perf.js';
+import { usePerformance } from './usePerformance.js';
 import { getLastInput, subscribeLastInput, watchXRInput } from './controlsGuide.js';
 import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
 import { gyroUse, orbitMode } from './Gamepad.jsx';
@@ -38,6 +44,7 @@ import {
   shapeLabel,
   snapToSlider,
   viewPanel,
+  VIEW_ICONS,
 } from './menu.js';
 
 // How the display settings work:
@@ -417,6 +424,7 @@ function MenuButtons({ items, labels, sliderNames = [], onSelect }) {
 function MenuList({ items, onSelect }) {
   return items.map((item) => {
     const open = (item.group ?? item.dropdown)?.open;
+    if (item.well) return <Well key={item.id} rows={item.well} links={item.links} />;
     if (item.slider) {
       // a slider: its button's look, the track beneath the label when there's no room beside it
       const { min, max, step, value } = item.slider;
@@ -538,27 +546,11 @@ function XROverlay({ children }) {
  * `sbs`: null, 'half' or 'full'.
  * `resizable`: a handle at the bottom-right corner sets its width and the
  * height it may grow to (double-click it to fit the buttons again).
+ * `sizes`: { panel id: { size, onResize } } for the other resizable panels.
  * `panels`: the template's panels, Options first; `onSelect(id)` for their
  * buttons. A click outside them closes Options.
  */
-/**
- * The shape's name and Schläfli symbol, centred at the top of the windowed view
- * (one per eye in the 3D: SBS views, squeezed in Half). Clicks pass through it.
- */
-function ShapeTitle({ label, sbs }) {
-  if (!sbs) return <div className="shape-title">{label}</div>;
-  return (
-    <div className={`shape-title-eyes ${sbs}`} aria-hidden>
-      {[0, 1].map((eye) => (
-        <div key={eye} className="shape-title-eye">
-          <div className="shape-title">{label}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Hud({ panels, onSelect, error, sbs, resizable }) {
+function Hud({ panels, onSelect, error, sbs, resizable, sizes = {} }) {
   const panel = useRef(null);
   const [size, setSize] = useState(null); // { width, height } dragged to, in px
   useClickOutside(panel, panels[0].open, () => onSelect(MENU_TOGGLE));
@@ -566,7 +558,7 @@ function Hud({ panels, onSelect, error, sbs, resizable }) {
   useEffect(() => {
     if (panels[0].open) panel.current?.querySelector('button.collapse')?.focus({ focusVisible: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const panelProps = { panels, onSelect, error, size: resizable ? size : null, onResize: resizable ? setSize : null };
+  const panelProps = { panels, onSelect, error, sizes: resizable ? { options: { size, onResize: setSize }, ...sizes } : {} };
   if (!sbs) return <HudPanel {...panelProps} panelRef={panel} />;
   return (
     // one element around both copies: a click in either is inside the menu
@@ -613,8 +605,8 @@ function ResizeHandle({ stretch = 1, onResize }) {
   return <div className="hud-resize" onPointerDown={onPointerDown} onDoubleClick={() => onResize(null)} title="Resize (double-click to fit)" />;
 }
 
-/** The panels, top to bottom; `panelRef` on them together. Options (the first) is the resizable one and shows `error`. */
-function HudPanel({ panelRef, panels, onSelect, error, size, onResize, stretch }) {
+/** The panels, top to bottom; `panelRef` on them together. `sizes`: the resizable ones' (see Hud). Options (the first) shows `error`. */
+function HudPanel({ panelRef, panels, onSelect, error, sizes, stretch }) {
   return (
     <div className="hud-stack" ref={panelRef}>
       {panels.map((panel, i) => (
@@ -623,8 +615,7 @@ function HudPanel({ panelRef, panels, onSelect, error, size, onResize, stretch }
           panel={panel}
           onSelect={onSelect}
           error={i === 0 ? error : null}
-          size={i === 0 ? size : null}
-          onResize={i === 0 ? onResize : null}
+          {...sizes[i === 0 ? 'options' : panel.id]}
           stretch={stretch}
         />
       ))}
@@ -635,6 +626,8 @@ function HudPanel({ panelRef, panels, onSelect, error, size, onResize, stretch }
 /** One panel of the template: its toggle button, top left; open, its title beside it and its items beneath. */
 function Panel({ panel, onSelect, error, size, onResize, stretch }) {
   const { toggle, open } = panel;
+  // (Performance never takes the keys' focus)
+  const aside = { 'data-panel': panel.id, onMouseDown: panel.id === 'performance' ? (e) => e.preventDefault() : undefined };
   // (a panel with items opens and closes; one without is just its button)
   const button = (
     <button
@@ -651,13 +644,13 @@ function Panel({ panel, onSelect, error, size, onResize, stretch }) {
   // collapsed, the panel keeps only its button, which stays where it was
   if (!open) {
     return (
-      <aside className="hud collapsed">
+      <aside className="hud collapsed" {...aside}>
         <header>{button}</header>
       </aside>
     );
   }
   return (
-    <aside className="hud" style={size ? { '--hud-width': `${size.width}px`, '--hud-height': `${size.height}px` } : undefined}>
+    <aside className="hud" {...aside} style={size ? { '--hud-width': `${size.width}px`, '--hud-height': `${size.height}px` } : undefined}>
       <header>
         {button}
         <h1>{panel.title}</h1>
@@ -679,6 +672,7 @@ function Panel({ panel, onSelect, error, size, onResize, stretch }) {
 
 export default function App() {
   const [viewerState, actions] = useViewerState();
+  const perfMenu = usePerformance('4d-viewer', { vsync: viewerState.vsync });
   useKeyboard(actions);
   const poly = useMemo(() => buildPolytope(viewerState.shapeIndex), [viewerState.shapeIndex]);
 
@@ -822,7 +816,7 @@ export default function App() {
         ? `XR: phone AR, tracked, ${state.stereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
 
-  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } });
+  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { inXR, passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } });
   gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it, Gamepad.jsx)
   orbitMode.on = state.orbit === 'object'; // Controls → Orbit (the gamepad and the mouse read it: Gamepad.jsx, MouseTurns.jsx)
   orbitMode.toggle = () => {
@@ -844,12 +838,14 @@ export default function App() {
       actions.closeDropdown(choice.id);
       choose(choice.id, choice.value);
     } else if (id === MENU_TOGGLE) actions.toggleMenu();
+    else if (id === PERFORMANCE_TOGGLE) perfMenu.toggle();
     else if (id === VIEW_TOGGLE) {
       if (inXR) exitXR();
       else selectView('hmd');
     }
     else if (items.find((item) => item.id === id)?.group) actions.toggleGroup(id, items);
     else if (settingItems(items).find((item) => item.id === id)?.dropdown) actions.toggleDropdown(id, items);
+    else if (id.startsWith(LINK_PREFIX)) openLink(id);
     else if (id === 'shadow') actions.toggleShadow();
     else if (id === 'rotate') actions.togglePause();
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
@@ -896,34 +892,39 @@ export default function App() {
   const sliderNames = useMemo(() => possibleSliderNames({ passthroughAvailable, views }), [passthroughAvailable, views]);
   // the panels' template, shared by the windowed and XR renderers; the View
   // panel only where a headset can be used
-  const panels = [optionsPanel({ open: state.menuOpen, status, items, labels, sliderNames })];
-  if (views.includes('hmd')) panels.push(viewPanel(inXR));
+  const panels = { options: optionsPanel({ open: state.menuOpen, status, items, labels, sliderNames }), view: views.includes('hmd') ? viewPanel(inXR) : null, performance: perfMenu.panel };
+  const leftPanels = [panels.options, panels.view, panels.performance].filter(Boolean);
+  const overlayPanels = [panels.options, panels.performance];
+  const hudSizes = { performance: { size: perfMenu.size, onResize: perfMenu.setSize } };
+  const sbs = SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null;
+  // the Header Label: the shape's name and Schläfli symbol
+  const header = { view: VIEW_ICONS[state.view], parts: [shapeLabel(state.shape)] };
 
   return (
     <>
-      <Canvas flat dpr={[1, 2]} camera={{ position: [0, 1.9, 1.2], fov: 60, near: 0.05, far: 1000 }}>
+      <Canvas flat dpr={[1, 2]} camera={{ position: [0, 1.9, 1.2], fov: 60, near: 0.05, far: 1000 }} onCreated={({ gl }) => setPerf({ renderer: gl })}>
         <XR store={store}>
           <Suspense fallback={null}>
-            <Scene poly={poly} state={state} actions={actions} panels={panels} onSelect={onSelect} menuOverlay={menuOverlay} phone={phone} />
+            <Scene poly={poly} state={state} actions={actions} panels={panels} header={header} onSelect={onSelect} menuOverlay={menuOverlay} phone={phone} />
           </Suspense>
         </XR>
       </Canvas>
       {state.handheld ? (
         <>
           <CardboardOverlay split={state.stereo} onTap={actions.nextShape} onExit={exitXR} />
-          {menuOverlay && <Hud panels={panels.slice(0, 1)} onSelect={onSelect} error={error} />}
+          {menuOverlay && <Hud panels={overlayPanels} onSelect={onSelect} error={error} />}
         </>
       ) : sessionActive ? (
         menuOverlay && (
           <XROverlay>
-            <Hud panels={panels.slice(0, 1)} onSelect={onSelect} error={error} />
+            <Hud panels={overlayPanels} onSelect={onSelect} error={error} />
           </XROverlay>
         )
       ) : (
         <>
-          <ShapeTitle label={shapeLabel(state.shape)} sbs={SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null} />
-          <Hud panels={panels} onSelect={onSelect} error={error} sbs={SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null}
-            resizable />
+          {/* (no Shift icon swap: here Shift + drag swings, it doesn't give the other orbit mode) */}
+          <HeaderLabel parts={header.parts} icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on })} sbs={sbs} />
+          <Hud panels={leftPanels} onSelect={onSelect} error={error} sbs={sbs} resizable sizes={hudSizes} />
         </>
       )}
     </>
