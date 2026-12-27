@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getLastInput } from './controlsGuide.js';
 import { drawHeaderLabel, headerIcons } from './headerLabel.js';
+import { ui } from './theme.js';
 
 // The Header Label in XR (threejs-ui README → Header Label), as archery-threejs's: a small plaque low in front of
 // the chest, swinging round after the way the head faces, turned to the eyes. Nothing points at it.
@@ -44,7 +45,7 @@ export function HeaderPlaque({ view, parts, textSize = 1 }) {
   );
   useFrame(({ camera }, delta) => {
     const icons = headerIcons({ view, input: getLastInput() });
-    const key = [icons.join(), ...parts].join('|');
+    const key = [ui.id, icons.join(), ...parts].join('|');
     if (key !== plaque.drawn) {
       plaque.drawn = key;
       drawHeaderLabel(plaque.canvas, { icons, parts, mainPx: TEXT_PX }, () => (plaque.drawn = null)); // (an icon loaded: drawn again)

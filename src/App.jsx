@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import Scene from './Scene.jsx';
+import { useTheme } from './useTheme.js';
 import Icon from './Icon.jsx';
 import { headerIcons } from './headerLabel.js';
 import { HeaderLabel } from './HeaderLabel.jsx';
@@ -16,6 +17,7 @@ import { gyroUse, orbitMode } from './Gamepad.jsx';
 import { phoneARSessionInit } from './PhoneStereo.jsx';
 import { XR_RESOLUTION, setXRViewportScale } from './xrResolution.js';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
+import { useViewKeys } from './viewKeys.js';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
 import { DEFAULT_SHAPE_INDEX, SHAPES, buildPolytope } from './polytopeGeometry.js';
 import {
@@ -347,7 +349,7 @@ function useKeyboard(actions) {
       Escape: actions.toggleMenu,
     };
     const onKey = (e) => {
-      if (e.repeat || e.target.closest?.('input, select, textarea')) return;
+      if (e.repeat || e.altKey || e.target.closest?.('input, select, textarea')) return; // (Alt + 2: viewKeys.js)
       const action = keymap[e.code];
       if (!action) return;
       e.preventDefault();
@@ -672,6 +674,7 @@ function Panel({ panel, onSelect, error, size, onResize, stretch }) {
 
 export default function App() {
   const [viewerState, actions] = useViewerState();
+  const [theme, setTheme] = useTheme('4d-viewer'); // Options → Display → Theme
   const perfMenu = usePerformance('4d-viewer', { vsync: viewerState.vsync });
   useKeyboard(actions);
   const poly = useMemo(() => buildPolytope(viewerState.shapeIndex), [viewerState.shapeIndex]);
@@ -694,7 +697,7 @@ export default function App() {
   const views = useMemo(() => availableViews({ phone, headset, xrSupported }), [phone, headset, xrSupported]);
   // derived from the session, so the panel can never disagree with what is showing
   const view = inXR ? (phone ? (viewerState.stereo ? 'phoneViewer' : 'phoneAR') : 'hmd') : viewerState.screenView;
-  const state = { ...viewerState, view };
+  const state = { ...viewerState, theme, view };
   const passthroughAvailable = Boolean(support.ar) || phone;
   // Phone AR's single view shows the windowed panel over the scene rather than
   // a panel in it: the motion-sensor view is the page itself, an AR session
@@ -872,6 +875,7 @@ export default function App() {
     if (id === 'shape') actions.setShape(value);
     else if (id === 'faces') actions.setFaces(value);
     else if (id === 'edges') actions.setEdges(value);
+    else if (id === 'theme') setTheme(value);
     else if (id === 'background') actions.setBackground(value);
     else if (id === 'view') selectView(value);
   };
@@ -888,12 +892,21 @@ export default function App() {
       actions.setScreenView(next);
     }
   };
+  // Alt + 2: Normal; Alt + 3: 3D: SBS (Half)
+  useViewKeys({
+    view,
+    views,
+    pick: (next) => {
+      playTick();
+      selectView(next);
+    },
+  });
   const labels = useMemo(() => possibleLabels({ passthroughAvailable, views }), [passthroughAvailable, views]);
   const sliderNames = useMemo(() => possibleSliderNames({ passthroughAvailable, views }), [passthroughAvailable, views]);
   // the panels' template, shared by the windowed and XR renderers; the View
   // panel only where a headset can be used
   const panels = { options: optionsPanel({ open: state.menuOpen, status, items, labels, sliderNames }), view: views.includes('hmd') ? viewPanel(inXR) : null, performance: perfMenu.panel };
-  const leftPanels = [panels.options, panels.view, panels.performance].filter(Boolean);
+  const leftPanels = [panels.options, panels.performance, panels.view].filter(Boolean);
   const overlayPanels = [panels.options, panels.performance];
   const hudSizes = { performance: { size: perfMenu.size, onResize: perfMenu.setSize } };
   const sbs = SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null;

@@ -1,9 +1,5 @@
 :root {
-  color-scheme: dark;
-  --panel: rgba(10, 14, 28, 0.72);
-  --border: rgba(255, 255, 255, 0.14);
-  --text: #e8ecf6;
-  --muted: #9aa3b8;
+  /* (the colours, --text, --panel, --border, --muted, --ui-ink, --ui-accent, --ui-well-bg…, are Display → Theme's: set by theme.js) */
   --text-scale: 1; /* Options → Accessibility → Text Size (set by App) */
   /* the shared panel tokens (see ../threejs-ui/README.md): one gap between every field, at every level */
   --ui-gap: 6px; /* between fields, and between panels in the column */
@@ -77,13 +73,13 @@ canvas { display: block; touch-action: none; }
 button {
   font: inherit;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ui-ink) / 0.08);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;
   cursor: pointer;
 }
-button:hover { background: rgba(90, 160, 255, 0.3); }
+button:hover { background: rgb(var(--ui-accent) / 0.3); }
 
 /* options: equal-width grey buttons, one per setting, "icon  Name: Value" */
 .menu-items { display: flex; flex-direction: column; gap: var(--ui-gap); }
@@ -102,12 +98,12 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   min-height: var(--ui-field-h);
   padding: var(--ui-pad-y) var(--ui-pad-x);
   border-radius: var(--ui-radius);
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--ui-ink) / 0.09);
+  border-color: rgb(var(--ui-ink) / 0.14);
   text-align: left;
   font-size: calc(14.5px * var(--text-scale));
 }
-.menu-btn:hover:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
+.menu-btn:hover:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
 .menu-btn:disabled,
 .menu-btn.menu-slider.disabled { opacity: 0.45; cursor: default; }
 .menu-slider input[type='range']:disabled { cursor: default; }
@@ -116,7 +112,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 .menu-btn .value { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 /* a slider: its name and value, then the track, as wide in every slider (as in xr-music-threejs) */
 .menu-btn.menu-slider { cursor: default; }
-.menu-slider input[type='range'] { flex: none; width: calc(120px * var(--text-scale)); margin: 0; accent-color: #5aa0ff; cursor: pointer; }
+.menu-slider input[type='range'] { flex: none; width: calc(120px * var(--text-scale)); margin: 0; accent-color: rgb(var(--ui-accent)); cursor: pointer; }
 .menu-sizer .menu-slider input[type='range'] { visibility: hidden; }
 
 /* a group's settings beneath its button, indented like a dropdown's choices */
@@ -147,13 +143,13 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   min-height: calc(26px * var(--text-scale));
   padding: 2px var(--ui-pad-x);
   border-radius: var(--ui-radius);
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ui-ink) / 0.05);
+  border-color: rgb(var(--ui-ink) / 0.1);
   text-align: left;
   font-size: calc(13.5px * var(--text-scale));
 }
-.menu-option:hover:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
-.menu-option.selected { background: rgba(90, 160, 255, 0.28); border-color: rgba(90, 160, 255, 0.7); } /* (the focus ring's blue, #5aa0ff: physics-sandbox's) */
+.menu-option:hover:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
+.menu-option.selected { background: rgb(var(--ui-accent) / 0.28); border-color: rgb(var(--ui-accent) / 0.7); } /* (the focus ring's colour) */
 .menu-option:disabled { opacity: 0.45; cursor: default; }
 .menu-option .option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon { display: inline-flex; flex: none; align-items: center; line-height: 0; }
@@ -162,7 +158,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 
 .note { margin: var(--ui-gap) 0 0; color: var(--muted); font-size: calc(12px * var(--text-scale)); line-height: 1.45; }
 
-.note.error { color: #ff9b8a; }
+.note.error { color: var(--ui-warn); }
 
 
 /* the panel never runs off the screen: its header stays, the buttons scroll */
@@ -200,7 +196,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  scrollbar-color: rgb(var(--ui-ink) / 0.3) transparent;
 }
 
 /* Cardboard stereo view */
@@ -224,22 +220,22 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  background: rgba(10, 14, 28, 0.6);
+  background: var(--ui-label-bg);
   font-size: 18px;
 }
 
 /* Options → Controls: the drawing of what the input last touched does (controlsGuide.js) */
 /* Controls' drawing: in a well, as every read-only panel, indented as the settings above it */
-.controls-guide { padding: var(--ui-pad-x); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--ui-radius); background: rgba(0, 0, 0, 0.22); }
+.controls-guide { padding: var(--ui-pad-x); border: 1px solid var(--ui-well-border); border-radius: var(--ui-radius); background: var(--ui-well-bg); }
 .controls-guide svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; } /* (wider, its text would outgrow the menu's) */
 
 /* Options' button lit as the page starts (focused): physics-sandbox's lit blue, not the browser's ring (threejs-ui) */
-.hud button.collapse:focus-visible { background: rgba(90, 160, 255, 0.42); border-color: rgba(90, 160, 255, 0.9); outline: 2px solid #5aa0ff; outline-offset: -2px; }
+.hud button.collapse:focus-visible { background: rgb(var(--ui-accent) / 0.42); border-color: rgb(var(--ui-accent) / 0.9); outline: 2px solid rgb(var(--ui-accent)); outline-offset: -2px; }
 
 /* Options with the controls' focus (the gamepad stepping through it, or a click in it: Gamepad.jsx): the rest of the
    window dimmed, the item lit in physics-sandbox's lit blue (threejs-ui) */
 body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; background: rgba(0, 0, 0, 0.25); pointer-events: none; }
-[data-pad-focus] { background: rgba(90, 160, 255, 0.42) !important; border-color: rgba(90, 160, 255, 0.9) !important; outline: 2px solid #5aa0ff; outline-offset: -2px; }
+[data-pad-focus] { background: rgb(var(--ui-accent) / 0.42) !important; border-color: rgb(var(--ui-accent) / 0.9) !important; outline: 2px solid rgb(var(--ui-accent)); outline-offset: -2px; }
 .sbs-eyes { z-index: 2; } /* (3D: SBS: the panels' copies above the dimming too) */
 
 /* the Header Label (threejs-ui README): its mode icons, then the app's text, centred at the top (HeaderLabel.jsx) */
@@ -256,7 +252,7 @@ body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; bac
   max-width: calc(100vw - 24px);
   min-height: var(--ui-field-h);
   padding: 0 var(--ui-pad-x);
-  background: rgba(10, 14, 28, 0.85);
+  background: var(--ui-label-bg);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius);
   backdrop-filter: blur(10px);
@@ -292,23 +288,23 @@ body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; bac
   row-gap: 2px;
   contain: inline-size; /* (long text wraps; it doesn't widen the panel) */
   padding: var(--ui-pad-y) var(--ui-pad-x);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--ui-well-border);
   border-radius: var(--ui-radius);
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--ui-well-bg);
   font-size: calc(13px * var(--text-scale));
   line-height: 1.4;
 }
 .menu-well .well-name { color: var(--muted); font-weight: 600; }
 .menu-well .well-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .menu-well .well-value.metered { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-pad-x); }
-.menu-well .well-value.warn { color: #ff8a8a; }
+.menu-well .well-value.warn { color: var(--ui-warn); }
 /* a row's bar (the Performance panel's): reddish while the figure's bad */
-.menu-meter { flex: 0 1 auto; width: calc(120px * var(--text-scale)); height: calc(8px * var(--text-scale)); border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
-.menu-meter > span { display: block; height: 100%; border-radius: inherit; background: #5aa0ff; transition: width 0.5s linear, background-color 0.3s; }
-.well-value.warn .menu-meter > span { background: #ff5a5a; }
+.menu-meter { flex: 0 1 auto; width: calc(120px * var(--text-scale)); height: calc(8px * var(--text-scale)); border-radius: 999px; background: rgb(var(--ui-ink) / 0.18); overflow: hidden; }
+.menu-meter > span { display: block; height: 100%; border-radius: inherit; background: rgb(var(--ui-accent)); transition: width 0.5s linear, background-color 0.3s; }
+.well-value.warn .menu-meter > span { background: var(--ui-warn-bar); }
 /* the Performance panel is kept whole while Options scrolls (a very short window aside) */
 @media (min-height: 500px) { .hud[data-panel='performance'] { flex-shrink: 0; } }
 .menu-well.selectable { user-select: text; cursor: text; }
-.menu-well a { color: #8fbcff; border-radius: 3px; text-underline-offset: 2px; }
-.menu-well a:hover { color: #fff; }
-.menu-well a:focus-visible { outline: 2px solid #5aa0ff; outline-offset: 2px; }
+.menu-well a { color: var(--ui-link); border-radius: 3px; text-underline-offset: 2px; }
+.menu-well a:hover { color: var(--text); }
+.menu-well a:focus-visible { outline: 2px solid rgb(var(--ui-accent)); outline-offset: 2px; }

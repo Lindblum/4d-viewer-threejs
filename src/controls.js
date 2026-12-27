@@ -24,6 +24,8 @@ export const CONTROLS = {
       { keys: ['2'], action: 'Shadow on / off' },
       { keys: ['P'], action: 'Rotate on / off' },
       { keys: ['Enter', '/', 'Esc'], action: 'Options' },
+      { keys: ['Alt', '2'], action: 'View Mode: Normal (2D)' },
+      { keys: ['Alt', '3'], action: 'View Mode: 3D: SBS (Half)' },
     ],
   },
   touch: {
