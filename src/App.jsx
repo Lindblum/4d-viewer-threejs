@@ -1,6 +1,6 @@
 import Well from './Well.jsx';
 import { LINK_PREFIX, openLink } from './about.js';
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
@@ -26,6 +26,7 @@ import { ALLOW_CAMERAS, CAMERA_DEFAULTS, CAMERA_SLIDERS, CAMERA_TOGGLES } from '
 import { AUTO, choosePad, useGamepads } from './gamepads.js';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
 import { DEFAULT_SHAPE_INDEX, SHAPES, buildPolytope } from './polytopeGeometry.js';
+import { NO_ROTATION, orientation } from './orientation.js';
 import {
   GYRO_SENSITIVITY,
   MENU_TOGGLE,
@@ -44,6 +45,7 @@ import {
   parseSlide,
   parseSlideEnd,
   pickedChoice,
+  ROTATION,
   possibleLabels,
   possibleSliderNames,
   settingItems,
@@ -125,6 +127,7 @@ function loadVSync() {
   }
 }
 
+const ROTATION_FOLLOW_MS = 100; // how often Rotation's sliders are moved along with Automatic
 const CONTROLS_KEY = '4d-viewer.controls'; // Controls → Orbit, Gyro Turning, Gyro Sensitivity, and the camera's (eye/options.js)
 
 /** Controls, as last left: { orbit ('user' | 'object'), gamepad, gyroTurning, gyroSensitivity, and CAMERA_DEFAULTS' }. */
@@ -187,6 +190,8 @@ function useViewerState() {
   const [handheld, setHandheld] = useState(false); // the motion-sensor view is showing (phones without AR)
   const [showPolytope, setShowPolytope] = useState(true);
   const [showShadow, setShowShadow] = useState(true);
+  const [color, setColor] = useState('spectral'); // see cellColors.js
+  const [rotation, setRotation] = useState(NO_ROTATION); // the six planes' angles, as Rotation's sliders show them (orientation.js has them)
   const [faces, setFaces] = useState('glow'); // see faceLooks.js
   const [edges, setEdges] = useState('off'); // see Edges.jsx
   const [paused, setPaused] = useState(false);
@@ -261,6 +266,30 @@ function useViewerState() {
       window.removeEventListener('pointercancel', commitTextSize);
     };
   }, [textSizeDragged != null]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Rotation's sliders follow Automatic, while they're in view
+  const showsRotation = menuOpen && groups.includes('rotation');
+  useEffect(() => {
+    if (!showsRotation) return;
+    const follow = () =>
+      setRotation((was) => {
+        const now = orientation.rounded();
+        return Object.keys(now).some((id) => now[id] !== was[id]) ? now : was;
+      });
+    follow();
+    if (paused) return;
+    const timer = setInterval(follow, ROTATION_FOLLOW_MS);
+    return () => clearInterval(timer);
+  }, [showsRotation, paused]);
+  useEffect(() => {
+    // (a slider let go anywhere: it may not hear it)
+    const letGo = () => (orientation.held = false);
+    window.addEventListener('pointerup', letGo);
+    window.addEventListener('pointercancel', letGo);
+    return () => {
+      window.removeEventListener('pointerup', letGo);
+      window.removeEventListener('pointercancel', letGo);
+    };
+  }, []);
   // Text Size: the windowed panel's text and icons (styles.css --text-scale)
   useEffect(() => {
     document.documentElement.style.setProperty('--text-scale', String(accessibility.textSize));
@@ -277,6 +306,16 @@ function useViewerState() {
       setHandheld,
       togglePolytope: () => setShowPolytope((v) => !v),
       toggleShadow: () => setShowShadow((v) => !v),
+      setRotation: (id, v) => {
+        orientation.held = true;
+        orientation.set(id, snapToSlider(ROTATION, v));
+        setRotation(orientation.rounded());
+      },
+      resetRotation: () => {
+        orientation.reset();
+        setRotation(NO_ROTATION);
+      },
+      setColor,
       setFaces,
       setEdges,
       togglePause: () => setPaused((v) => !v),
@@ -328,6 +367,8 @@ function useViewerState() {
     handheld,
     showPolytope,
     showShadow,
+    rotation,
+    color,
     faces,
     edges,
     paused,
@@ -690,6 +731,7 @@ export default function App() {
   const perfMenu = usePerformance('4d-viewer', { vsync: viewerState.vsync });
   useKeyboard(actions);
   const poly = useMemo(() => buildPolytope(viewerState.shapeIndex), [viewerState.shapeIndex]);
+  useLayoutEffect(() => poly.setColors(viewerState.color), [poly, viewerState.color]);
 
   const support = useXRSupport();
   const phone = useMemo(isPhone, []);
@@ -841,6 +883,9 @@ export default function App() {
   };
   useCameraKey(inXR || !state.camera || tracking.open ? null : openCameraPanel);
 
+  const cameraTrouble = tracking.open ? null : tracking.error || tracking.cameraError; // (its panel, open, says it itself)
+  // what's gone wrong, at the foot of Options (threejs-ui README, Errors): the app's own, then the camera's, one a line
+  const menuError = [error, cameraTrouble && `Camera: ${cameraTrouble}`].filter(Boolean).join('\n') || null;
   const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { inXR, passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus }, gamepads, cameras: tracking.cameras, cameraError: tracking.cameraError });
   choosePad(state.gamepad);
   gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it, Gamepad.jsx)
@@ -855,6 +900,7 @@ export default function App() {
     // (the menu tick, as in grid-game-threejs: every press, but not each step of a slider's drag nor its release)
     if (!slide && !parseSlideEnd(id)) playTick();
     if (slide) slideTo(slide.id, slide.value);
+    else if (parseSlideEnd(id) in NO_ROTATION) orientation.held = false; // (let go: Automatic goes on from there)
     else if (parseSlideEnd(id) === 'xrResolution') setRestartWanted(true); // (let go: the new resolution takes a new session)
     else if (parseSlideEnd(id) === 'textSize') actions.commitTextSize(); // (let go: the panels take the new size)
     else if (id.startsWith(PICK_PREFIX)) {
@@ -875,6 +921,7 @@ export default function App() {
     else if (id.startsWith(LINK_PREFIX)) openLink(id);
     else if (id === 'shadow') actions.toggleShadow();
     else if (id === 'rotate') actions.togglePause();
+    else if (id === 'resetRotation') actions.resetRotation();
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
     else if (id === 'vsync') actions.toggleVSync();
     else if (id === 'orbit') orbitMode.toggle();
@@ -890,7 +937,8 @@ export default function App() {
     }
   };
   const slideTo = (id, value) => {
-    if (id === 'volume') actions.setVolume(value);
+    if (id in NO_ROTATION) actions.setRotation(id, value);
+    else if (id === 'volume') actions.setVolume(value);
     else if (id === 'textSize') actions.dragTextSize(value);
     else if (id === 'xrResolution') actions.setXRResolution(value);
     else if (id === 'stereoDepth') actions.setStereoDepth(value);
@@ -899,6 +947,7 @@ export default function App() {
   };
   const choose = (id, value) => {
     if (id === 'shape') actions.setShape(value);
+    else if (id === 'color') actions.setColor(value);
     else if (id === 'faces') actions.setFaces(value);
     else if (id === 'edges') actions.setEdges(value);
     else if (id === 'theme') setTheme(value);
@@ -957,24 +1006,23 @@ export default function App() {
       {state.handheld ? (
         <>
           <CardboardOverlay split={state.stereo} onTap={actions.nextShape} onExit={exitXR} />
-          {menuOverlay && <Hud panels={overlayPanels} onSelect={onSelect} error={error} />}
+          {menuOverlay && <Hud panels={overlayPanels} onSelect={onSelect} error={menuError} />}
         </>
       ) : sessionActive ? (
         menuOverlay && (
           <XROverlay>
-            <Hud panels={overlayPanels} onSelect={onSelect} error={error} />
+            <Hud panels={overlayPanels} onSelect={onSelect} error={menuError} />
           </XROverlay>
         )
       ) : (
         <>
           {/* (no Shift icon swap: here Shift + drag swings, it doesn't give the other orbit mode) */}
           <HeaderLabel parts={header.parts} icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on, headTurning: tracking.headTurning, headTracking: tracking.headTracking })} sbs={sbs} />
-          <Hud panels={leftPanels} onSelect={onSelect} error={error} sbs={sbs} resizable sizes={hudSizes} />
+          <Hud panels={leftPanels} onSelect={onSelect} error={menuError} sbs={sbs} resizable sizes={hudSizes} />
           <HeadGuide guide={tracking.guide} sbs={sbs} />
           {tracking.open && (
             <CameraPanel key={state.camera} tracker={tracking.tracker} settings={state} onSetting={actions.setCamera} onClose={() => tracking.setOpen(false)} />
           )}
-          {tracking.error && !tracking.open && <p className="toast">Camera: {tracking.error}</p>}
         </>
       )}
     </>

@@ -3,7 +3,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { IfInSessionMode, XROrigin, useXR, useXRControllerLocomotion } from '@react-three/xr';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createSoftStudio } from './softStudio.js';
 import { CameraBackground, CardboardRig } from './Cardboard.jsx';
 import { HeaderPlaque } from './HeaderPlaque.jsx';
 import { GazeReticle } from './Gaze.jsx';
@@ -16,6 +16,7 @@ import { MouseTurns } from './MouseTurns.jsx';
 import { advanceWaves, createFaceMaterial, isSeeThrough } from './faceLooks.js';
 import { FramePacing } from './FramePacing.jsx';
 import { Edges } from './Edges.jsx';
+import { orientation } from './orientation.js';
 import { SCREEN_STEREO_VIEWS } from './menu.js';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
 import { SideBySide } from './SideBySide.jsx';
@@ -131,7 +132,7 @@ function Backdrop({ background }) {
 }
 
 function PolytopeBody({ poly, opacity, look = 'glow', ...meshProps }) {
-  // Glass, Metal and Frosted: a lit material, see faceLooks.js
+  // Glass, Obsidian and Frosted: a lit material, see faceLooks.js
   const lit = useMemo(() => (look === 'glow' ? null : createFaceMaterial(look, FACE_ALPHA_MAP)), [look]);
   useEffect(() => () => lit?.dispose(), [lit]);
   if (lit) lit.opacity = Math.min(1, opacity * lit.userData.alpha);
@@ -153,7 +154,7 @@ function PolytopeBody({ poly, opacity, look = 'glow', ...meshProps }) {
 
 /**
  * What the lit face looks reflect and refract: the skybox when it is
- * showing, otherwise a neutral studio (the stars would look wrong against
+ * showing, otherwise a soft, neutral light (the stars would look wrong against
  * passthrough or a solid colour).
  */
 function FaceEnvironment({ sky }) {
@@ -167,9 +168,9 @@ function FaceEnvironment({ sky }) {
       sky.colorSpace = THREE.SRGBColorSpace;
       target = pmrem.fromEquirectangular(sky);
     } else {
-      const room = new RoomEnvironment();
-      target = pmrem.fromScene(room, 0.04);
-      room.dispose();
+      const studio = createSoftStudio();
+      target = pmrem.fromScene(studio.scene, 0.04);
+      studio.dispose();
     }
     pmrem.dispose();
     return target;
@@ -193,7 +194,7 @@ function SkyEnvironment() {
  * Its shadow is the same shape squashed flat onto the floor straight below,
  * in the same Faces and Edges looks at half strength.
  */
-function PolytopeView({ model, poly, look, edges, speed, visible, showShadow, inSession, keepPose, onSelect }) {
+function PolytopeView({ model, poly, look, edges, spinning, visible, showShadow, inSession, keepPose, onSelect }) {
   const [hovered, setHovered] = useState(false);
   const shadow = useRef(null);
   const shadowBody = useRef(null);
@@ -213,7 +214,8 @@ function PolytopeView({ model, poly, look, edges, speed, visible, showShadow, in
 
   // priority -1: turn the shape before anything reads its vertices this frame (the edges)
   useFrame((_, dt) => {
-    poly.rotate(Math.min(dt, 0.5) * 0.1 * speed);
+    orientation.advance(Math.min(dt, 0.5), spinning, poly.dimension < 4);
+    poly.turnTo(orientation.matrix);
     advanceWaves(Math.min(dt, 0.5)); // Water ripples on even when the shape stops turning
     if (!shadow.current || !model.current) return;
     const { position, quaternion, scale } = model.current;
@@ -329,7 +331,7 @@ export default function Scene({ poly, state, tracking, actions, panels, header, 
     poly,
     look: state.faces,
     edges: state.edges,
-    speed: state.paused ? 0 : 1,
+    spinning: !state.paused,
     visible: state.showPolytope,
     showShadow: state.showShadow,
     onSelect: actions.nextShape,

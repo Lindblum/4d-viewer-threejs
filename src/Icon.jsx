@@ -11,6 +11,7 @@ import eye from 'lineicons/assets/svgs/regular/eye.svg?raw';
 import gear from 'lineicons/assets/svgs/regular/gear-1.svg?raw';
 import rotate from 'lineicons/assets/svgs/regular/refresh-circle-1-clockwise.svg?raw';
 import pause from 'lineicons/assets/svgs/regular/pause.svg?raw';
+import bucket from 'lineicons/assets/svgs/regular/paint-bucket.svg?raw';
 import diamond from 'lineicons/assets/svgs/regular/diamonds-1.svg?raw';
 import chevronDown from 'lineicons/assets/svgs/regular/chevron-down.svg?raw';
 import chevronUp from 'lineicons/assets/svgs/regular/chevron-up.svg?raw';
@@ -36,6 +37,17 @@ const recolour = (svg) =>
 const headset = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <path d="M5.5 7h13A2.5 2.5 0 0 1 21 9.5v5a2.5 2.5 0 0 1-2.5 2.5h-3.13a1.5 1.5 0 0 1-1.3-.76l-.77-1.35a1.5 1.5 0 0 0-2.6 0l-.77 1.35a1.5 1.5 0 0 1-1.3.76H5.5A2.5 2.5 0 0 1 3 14.5v-5A2.5 2.5 0 0 1 5.5 7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M3 11.5H1.75M21 11.5h1.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`;
+
+// Rotation's sliders: a pair of axes, and the turn from one to the other
+const rotationPlane = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<path d="M4.75 3.25v16h16M4.75 7.25a12 12 0 0 1 12 12M8.75 4.75l-4 2.5 3 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+// Reset Rotation: a turn back round to a dot
+const resetRotation = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<path d="M4.75 8.5a8 8 0 1 1-.6 5.5M4.5 3.75V8.5h4.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="12" cy="12" r="1.75" fill="currentColor"/>
 </svg>`;
 
 const cube = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -227,6 +239,9 @@ const ICONS = {
   stereoConvergence,
   phone,
   phoneViewer,
+  color: recolour(bucket),
+  rotationPlane,
+  resetRotation,
   faces: recolour(diamond),
   // a dropdown, closed and open, and the chosen option in its list
   dropdown: recolour(chevronDown),

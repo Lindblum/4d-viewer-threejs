@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MENU_TOGGLE, focusables, slideEndId, slideId } from './menu.js';
+import { placeIn, trailOf } from './keepPlace.js';
 import { stepCell } from './stepCell.js';
 import { PERFORMANCE_TOGGLE } from './perf.js';
 import { playTick } from './sound.js';
@@ -236,8 +237,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
     } else if (padMenu.active && options?.open) {
       // stepping through Options
       const list = [...focusables(options), { id: PERFORMANCE_TOGGLE, parent: null, row: Infinity, x: 0 }]; // (the Performance panel's button, beneath: the pad's way to it)
-      let i = list.findIndex((f) => f.id === padMenu.id);
-      if (i < 0) i = 0; // (just opened: its gear, top left)
+      let i = placeIn(list, padMenu.id, padMenu.trail); // (just opened: its gear, top left; gone, a choice picked: its dropdown)
       const dy = step('y', (pad.down ? 1 : pad.up ? -1 : 0) || (pad.ls.y > MENU_TILT ? 1 : pad.ls.y < -MENU_TILT ? -1 : 0));
       if (dy && list.length) {
         const next = stepCell(list, i, dy < 0 ? 'up' : 'down'); // (a row of choices at a time, keeping to the column; round from the bottom to the top, and back)
@@ -247,7 +247,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
       let at = list[i];
       const dx = step('x', (pad.right ? 1 : pad.left ? -1 : 0) || (pad.ls.x > MENU_TILT ? 1 : pad.ls.x < -MENU_TILT ? -1 : 0));
       if (dx && at?.slider) {
-        const { min, max, step: by, value } = at.slider;
+        const { min, max, step: least, stride: by = least, value } = at.slider;
         const v = THREE.MathUtils.clamp(+(value + dx * by).toFixed(4), min, max);
         if (v !== value) {
           onSelect(slideId(at.id, v));
@@ -276,6 +276,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
         }
       }
       padMenu.id = at?.id ?? null;
+      padMenu.trail = trailOf(list, i);
       light(padMenu.active ? padMenu.id : null);
     } else {
       // the scene: the shapes and the model's looks, as the keys do

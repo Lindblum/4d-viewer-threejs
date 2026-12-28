@@ -1,5 +1,5 @@
 // Options menu model shared by the windowed panel (DOM) and the XR panel
-// (drawn on a canvas): four groups, Model, Controls, Display and Accessibility, each
+// (drawn on a canvas): groups, Model, Rotation, Controls, Display and Accessibility, each
 // opening a list of setting buttons beneath it, each "Name: Value". A
 // dropdown opens a list of choices beneath it (a chevron on its right); a
 // slider sets a value along its track; the rest toggle when pressed.
@@ -8,12 +8,24 @@ import { CAMERA_ITEMS, cameraItems } from './eye/options.js';
 import { gamepadItem } from './gamepads.js';
 import { ABOUT_LINKS, LINK_PREFIX, aboutRows } from './about.js';
 import { SHAPES } from './polytopeGeometry.js';
+import { NO_ROTATION, ROTATION_PLANES } from './orientation.js';
+import { COLOR_LABELS, COLOR_MODES } from './cellColors.js';
 import { FACE_LOOKS, FACE_LOOK_LABELS } from './faceLooks.js';
 import { EDGE_LOOKS, EDGE_LOOK_LABELS } from './Edges.jsx';
 import { XR_RESOLUTION } from './xrResolution.js';
 import { controlsGuide } from './controlsGuide.js';
 import { CONTROLS } from './controls.js';
 import { THEMES, themeLabel, themeOptions } from './theme.js';
+
+/** Rotation's sliders (degrees), one for each pair of axes. `stride`: a gamepad's step. */
+export const ROTATION = { min: -180, max: 180, step: 1, stride: 5, default: 0 };
+const AXIS_NAMES = ['x (across)', 'y (up)', 'z (toward you)', 'w (the fourth)'];
+
+const COLOR_TITLES = {
+  spectral: 'By the way each cell faces: neighbours are alike',
+  paired: 'A cell and the one parallel to it on the far side share a color',
+  random: 'A random color for each cell',
+};
 
 export const MENU_TITLE = '4D Polytope Viewer';
 
@@ -196,7 +208,7 @@ export function pickedChoice(items, pickId) {
 }
 
 /**
- * Items: the groups Model, Controls, Display, Accessibility and About, { id, label, icon, group: { open, items } },
+ * Items: the groups Model, Rotation, Controls, Display, Accessibility and About, { id, label, icon, group: { open, items } },
  * which, when open (in `state.groups`), list their settings beneath, indented like
  * a dropdown's choices. Settings: { id, label ("Name: Value", see splitLabel),
  * icon, disabled?, title?, dropdown?, slider? }. `slider`: { min, max, step, value }. `dropdown`: { open, options: [{ id,
@@ -217,7 +229,8 @@ export function menuItems(state, env) {
   const controls = group('controls', 'Controls', 'controls', ['orbit', 'gamepad', 'gyroTurning', 'findGyro', 'gyroSensitivity', ...CAMERA_ITEMS]);
   if (controls.group.open) controls.group.guide = controlsGuide(input, CONTROLS);
   return [
-    group('model', 'Model', 'shape', ['shape', 'faces', 'edges', 'shadow', 'rotate']),
+    group('model', 'Model', 'shape', ['shape', 'color', 'faces', 'edges', 'shadow']),
+    group('rotation', 'Rotation', 'rotate', ['rotate', ...ROTATION_ITEMS, 'resetRotation']),
     controls,
     group('display', 'Display', 'display', ['theme', 'view', 'stereoDepth', 'stereoConvergence', 'background', 'vsync', 'xrResolution']),
     group('accessibility', 'Accessibility', 'accessibility', ['volume', 'textSize', 'controllerGuide']),
@@ -230,6 +243,9 @@ export function menuItems(state, env) {
     },
   ];
 }
+
+// the 3D turns first, as every shape has them
+const ROTATION_ITEMS = ['rotateXY', 'rotateXZ', 'rotateYZ', 'rotateXW', 'rotateYW', 'rotateZW'];
 
 function settingsById(state, env) {
   const xrMissing = !env.views.some((view) => XR_VIEWS.includes(view));
@@ -290,9 +306,9 @@ function settingsById(state, env) {
     ...tracking,
     {
       id: 'shape',
-      label: `Shape: ${shapeLabel(state.shape)}`,
+      label: `Shape: ${state.shape.name}`,
       icon: 'shape',
-      dropdown: dropdown(state, 'shape', SHAPES.map((shape, i) => ({ value: i, label: shapeLabel(shape) })), SHAPES.indexOf(state.shape)),
+      dropdown: dropdown(state, 'shape', SHAPES.map((shape, i) => ({ value: i, label: shape.name })), SHAPES.indexOf(state.shape)),
     },
     {
       id: 'background',
@@ -362,6 +378,13 @@ function settingsById(state, env) {
         : 'Needs a 3D View Mode',
     },
     {
+      id: 'color',
+      label: `Color: ${COLOR_LABELS[state.color]}`,
+      icon: 'color',
+      dropdown: dropdown(state, 'color', COLOR_MODES.map((mode) => ({ value: mode, label: COLOR_LABELS[mode], title: COLOR_TITLES[mode] })), state.color),
+      title: COLOR_TITLES[state.color],
+    },
+    {
       id: 'faces',
       label: `Faces: ${FACE_LOOK_LABELS[state.faces]}`,
       icon: 'faces',
@@ -374,7 +397,19 @@ function settingsById(state, env) {
       dropdown: dropdown(state, 'edges', EDGE_LOOKS.map((look) => ({ value: look, label: EDGE_LOOK_LABELS[look] })), state.edges),
     },
     { id: 'shadow', label: `2D Shadow: ${state.showShadow ? 'On' : 'Off'}`, icon: state.showShadow ? 'on' : 'off' },
-    { id: 'rotate', label: `Rotate: ${state.paused ? 'Off' : 'On'}`, icon: state.paused ? 'pause' : 'rotate' },
+    { id: 'rotate', label: `Automatic Rotation: ${state.paused ? 'Off' : 'On'}`, icon: state.paused ? 'pause' : 'rotate', title: 'The shape turns by itself, through every plane at once, and the sliders below follow' },
+    ...ROTATION_PLANES.map(({ id, name, axes }) => {
+      const flat = axes[1] === 3 && state.shape.flat;
+      return {
+        id,
+        label: `${name} Rotation: ${flat ? 0 : state.rotation[id]}°`,
+        icon: 'rotationPlane',
+        slider: { ...ROTATION, value: flat ? 0 : state.rotation[id] },
+        disabled: flat,
+        title: flat ? 'Needs a 4D Shape' : `Turns the shape in the plane of ${axes.map((axis) => AXIS_NAMES[axis]).join(' and ')}`,
+      };
+    }),
+    { id: 'resetRotation', label: 'Reset Rotation', icon: 'resetRotation', title: 'The shape as it starts: every slider at 0°' },
     {
       id: 'vsync',
       label: `VSync: ${state.vsync ? 'On' : 'Off'}`,
@@ -421,8 +456,8 @@ function viewUnavailableReason(view, env) {
   return env.checking ? 'Checking for WebXR…' : "WebXR isn't available here. Open the page in a headset browser over HTTPS for XR.";
 }
 
-/** A shape's name and Schläfli symbol, e.g. `Tesseract {4,3,3}` (Shape's label, and the title at the top). */
-export const shapeLabel = (shape) => `${shape.name} ${shape.schlafli}`;
+/** A shape's name and Schläfli symbol, if it has one, e.g. `Tesseract {4,3,3}` (the Header Label's; the menu shows the name alone). */
+export const shapeLabel = (shape) => [shape.name, shape.schlafli].filter(Boolean).join(' ');
 
 /**
  * Every label the settings can show in this environment, so both panels can
@@ -438,10 +473,12 @@ function labelSets(env) {
     for (const flag of [false, true])
       for (const background of backgrounds)
         for (const view of env.views)
-          for (const item of Object.values(settingsById({ theme: 'light', shape, showShadow: flag, paused: flag, background, view, faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, orbit: flag ? 'object' : 'user', gyroTurning: flag, gyroSensitivity: 1 }, env))) {
+          for (const item of Object.values(settingsById({ theme: 'light', shape, showShadow: flag, paused: flag, background, view, rotation: NO_ROTATION, color: 'spectral', faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, orbit: flag ? 'object' : 'user', gyroTurning: flag, gyroSensitivity: 1 }, env))) {
             labels.add(item.label);
             if (item.slider) sliderNames.add(splitLabel(item.label).name);
           }
+  for (const { name } of ROTATION_PLANES) labels.add(`${name} Rotation: ${ROTATION.min}°`);
+  for (const color of COLOR_MODES) labels.add(`Color: ${COLOR_LABELS[color]}`);
   for (const faces of FACE_LOOKS) labels.add(`Faces: ${FACE_LOOK_LABELS[faces]}`);
   for (const edges of EDGE_LOOKS) labels.add(`Edges: ${EDGE_LOOK_LABELS[edges]}`);
   // the sliders' widest values, and XR Control Guides both ways
