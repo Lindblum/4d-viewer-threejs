@@ -258,8 +258,8 @@ function PolytopeView({ model, poly, look, edges, spinning, visible, showShadow,
 }
 
 /**
- * The windowed view's mouse: left-drag orbits you around the point looked at, right-drag turns the
- * view where you stand, Shift + right-drag swings the shape around you (all three MouseTurns, so not
+ * The windowed view's mouse: left-drag orbits you around the point looked at or turns the view where
+ * you stand, by Controls → Orbit; right-drag turns the view, Shift + right-drag orbits the shape (all MouseTurns, so not
  * here: the orbits go on over the poles); middle-drag pans; the wheel zooms (eased: SmoothDolly).
  */
 const MOUSE_BUTTONS = { MIDDLE: THREE.MOUSE.PAN };

@@ -25,7 +25,7 @@ const GLOW_COLOR = new THREE.Color(0.75, 0.85, 1);
 const GLOW_WIDTH = 1.15; // the glow tube is this much wider than a metal one, fading out at its sides
 
 /** Tube radius: thinner on the dense polytopes so the frame doesn't fill them in. */
-const tubeRadius = (poly) => poly.radius * Math.min(0.012, 0.09 / Math.sqrt(poly.edges.length));
+const tubeRadius = (poly) => poly.radius * Math.min(0.012, 0.09 / Math.sqrt(poly.edgeDensity));
 
 function createGlowMaterial(opacity) {
   return new THREE.ShaderMaterial({
@@ -164,9 +164,9 @@ export function Edges({ poly, look, opacity = 1 }) {
 
   return (
     <>
-      {/* keyed by shape, so the instance counts always match */}
+      {/* keyed by shape and count, so the instance counts always match */}
       <instancedMesh
-        key={`tubes-${poly.shape.id}`}
+        key={`tubes-${poly.shape.id}-${poly.edges.length}`}
         ref={tubes}
         args={[tubeGeometry, material, poly.edges.length]}
         boundingSphere={bounds}
@@ -174,7 +174,7 @@ export function Edges({ poly, look, opacity = 1 }) {
         raycast={() => null}
       />
       <instancedMesh
-        key={`joints-${poly.shape.id}`}
+        key={`joints-${poly.shape.id}-${poly.vertexCount}`}
         ref={joints}
         args={[jointGeometry, material, poly.vertexCount]}
         boundingSphere={bounds}

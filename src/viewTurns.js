@@ -1,8 +1,7 @@
 // The windowed camera's turns, shared by the gamepad (Gamepad.jsx) and the mouse (MouseTurns.jsx):
-// the view turned where you stand (`look`), you circled round a point (`orbit`), or the shape
-// swung round you (`swing`).
+// the view turned where you stand (`look`), or you circled round a point (`orbit`).
 //
-// The orbits go on over the poles: each is one rigid turn (about the camera's up, then its level
+// The orbit goes on over the poles: it's one rigid turn (about the camera's up, then its level
 // right), and `camera.up` is ±Y, flipped as the view passes straight up or down, so the view goes
 // on upside down rather than stopping. (The windowed OrbitControls, three-stdlib's, read
 // `camera.up` afresh each update, so their pan and zoom go on working either way up.)
@@ -70,18 +69,4 @@ export function orbit(camera, controls, center, yaw, pitch) {
   carryUp(camera, q);
   camera.position.copy(center).add(_offset);
   controls.target.copy(center).add(_target);
-}
-
-/**
- * The shape (`position`, moved) swung round the camera: `yaw` radians to the left, `pitch` up, on
- * over your head and under your feet. The view turns with it (`controls.target` swung the same
- * about the camera), so the shape stays where it is in the view and the world seems to turn.
- */
-export function swing(camera, controls, position, yaw, pitch) {
-  const q = turnOf(camera, yaw, pitch);
-  _offset.subVectors(position, camera.position).applyQuaternion(q);
-  _target.subVectors(controls.target, camera.position).applyQuaternion(q);
-  carryUp(camera, q);
-  position.copy(camera.position).add(_offset);
-  controls.target.copy(camera.position).add(_target);
 }

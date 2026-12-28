@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Polytope } from './polytope.js';
 import { stellate } from './stellate.js';
 import { cellColors } from './cellColors.js';
+import { anatomy, truncate } from './truncate.js';
 
 // `flat`: 3D, so there's no turning it through w
 export const SHAPES = [
@@ -35,46 +36,86 @@ export const DEFAULT_SHAPE_INDEX = 8;
  * by dropping w.
  */
 const HULL_EPSILON = 1e-6;
+// W Brightness, at the ends of w: how much brighter the color gets (and a little paler, or a pure
+// one couldn't), and how much of it goes
+const W_BRIGHTEN = 1.2;
+const W_PALER = 0.12;
+const W_DARKEN = 0.95;
 
-export function buildPolytope(index, radius = 1) {
+let regular = null; // the last shape's, kept: Truncate's slider asks for it again at each step
+
+/** What a shape's made from, whatever's cut off it: the regular polytope, its colors, how big it's drawn. */
+function regularShape(index) {
+  if (regular?.index === index) return regular;
   const shape = SHAPES[index];
   const poly = new Polytope();
   poly[`initPoly${shape.base ?? shape.id}`]();
-  if (shape.base) stellate(poly);
+  const whole = { ...poly };
+  if (shape.base) stellate(whole);
+  const flat = poly.dimension === 3;
+  const parts = anatomy(poly);
+  const [corners] = parts.centers;
+  let colors = null;
+  regular = {
+    index,
+    poly,
+    whole,
+    anatomy: parts,
+    // the farthest vertex: a stellation's aren't always all as far out
+    size: Math.max(...whole.verts.map((v) => v.length())),
+    // [faces, edges], uncut and cut all the way
+    density: [
+      [whole.faces.length, whole.edges.length + (whole.creases?.length ?? 0)],
+      shape.base ? [poly.faces.length, poly.edges.length] : flat ? [corners.length, poly.edges.length] : [poly.edges.length, poly.faces.length],
+    ],
+    /** A color for each cell (each face, in 3D), then each corner's cut; Random's stay till the mode or the shape changes. */
+    colors(mode) {
+      if (colors?.mode !== mode) colors = { mode, list: [...cellColors(flat ? parts.centers[2] : poly.cellCenters, mode), ...cellColors(corners, mode)] };
+      return colors.list;
+    },
+  };
+  return regular;
+}
+
+/** `truncation`: 0 to 1, how much is cut off its corners (truncate.js). */
+export function buildPolytope(index, truncation = 0, radius = 1) {
+  const shape = SHAPES[index];
+  const base = regularShape(index);
+  const flat = base.poly.dimension === 3;
+  let poly = base.whole;
+  if (truncation >= 1 && shape.base) poly = base.poly;
+  else if (truncation > 0 && shape.base) stellate((poly = { ...base.poly }), truncation);
+  else if (truncation > 0) poly = truncate(base.anatomy, truncation);
+  // each cell's faces; a lone 3D cell has no direction of its own, so there it's each face by itself, to be tinted so
+  const facetFaces = poly.facetFaces ?? (flat ? base.poly.faces.map((_, f) => [f, ...(poly.capsOf?.[f] ?? [])]) : poly.cellFaces);
   // a stellation's faces come in parts, cut along its concave edges, some of whose ends aren't vertices
   const { innerPoints = [], parts = poly.faces.map((face) => [face]), creases = [], hullFaces = poly.faces } = poly;
 
   const nVerts = poly.verts.length;
-  const faceCenters = poly.faces.map((face) =>
-    // start from zero: a bare Vector4() has w = 1
-    face.reduce((sum, v) => sum.add(poly.verts[v]), new THREE.Vector4(0, 0, 0, 0)).divideScalar(face.length),
-  );
-  // the farthest vertex: a stellation's aren't always all as far out
-  const scale = radius / Math.max(...poly.verts.map((v) => v.length()));
+  const scale = radius / base.size; // (cut, it's as much smaller as is cut off)
   // 4D rest positions: vertices, then a stellation's inner points, then the centre of each face's parts
   const corners = [...poly.verts, ...innerPoints];
   const partCenters = [];
   const fans = parts.map((polygons) =>
     polygons.map((polygon) => {
+      // (from zero: a bare Vector4() has w = 1)
       partCenters.push(polygon.reduce((sum, v) => sum.add(corners[v]), new THREE.Vector4(0, 0, 0, 0)).divideScalar(polygon.length));
       return { center: corners.length + partCenters.length - 1, polygon };
     }),
   );
   const rest = [...corners, ...partCenters].map((v) => v.clone().multiplyScalar(scale));
 
-  const singleCell = poly.cellFaces.length === 1;
   const source = [];
   const tints = []; // each corner's cell (its face, in 3D), whose color it takes
   const uvs = [];
-  poly.cellFaces.forEach((cellFaces, c) => {
-    for (const f of cellFaces) {
+  facetFaces.forEach((faces, c) => {
+    for (const f of faces) {
       for (const { center, polygon } of fans[f])
         for (let q = 0; q < polygon.length; q++) {
           source.push(center, polygon[q], polygon[(q + 1) % polygon.length]);
           // centre at v=0, rim at v=1: the alpha map brightens toward the edges
           uvs.push(0, 0, 0, 1, 1, 1);
-          // a lone 3D cell has no direction of its own, so tint by face instead
-          for (let k = 0; k < 3; k++) tints.push(singleCell ? f : c);
+          tints.push(c, c, c);
         }
     }
   });
@@ -136,37 +177,61 @@ export function buildPolytope(index, radius = 1) {
   }
   writePositions();
 
-  function setColors(mode) {
-    const colors = cellColors(singleCell ? faceCenters : poly.cellCenters, mode);
-    tints.forEach((tint, i) => colors[tint].toArray(faceColors.array, i * 3));
+  // each corner's color as its cell has it; W Brightness (`shaded`) then goes by its w, each frame
+  const plain = new Float32Array(source.length * 3);
+  const reach = Math.max(...poly.verts.map((v) => v.length())) * scale; // the farthest w can be
+  let shaded = false;
+
+  function setColors(mode, byW = false) {
+    const colors = base.colors(mode);
+    tints.forEach((tint, i) => colors[tint].toArray(plain, i * 3));
+    shaded = byW && !flat;
+    if (shaded) shade();
+    else faceColors.array.set(plain);
     faceColors.needsUpdate = true;
   }
-  setColors('spectral');
+
+  /** Brighter toward +w, darker toward -w, as it is at w = 0. */
+  function shade() {
+    const out = faceColors.array;
+    for (let i = 0; i < source.length; i++) {
+      const w = current[source[i]].w / reach;
+      const k = w < 0 ? 1 + W_DARKEN * w : 1 + W_BRIGHTEN * w;
+      const white = w < 0 ? 0 : W_PALER * w;
+      for (let j = i * 3; j < i * 3 + 3; j++) out[j] = Math.min(1, plain[j] * k + white);
+    }
+    faceColors.needsUpdate = true;
+  }
+
+  // (evenly from the uncut shape's to the last one's, so nothing jumps as the slider moves)
+  const [faceDensity, edgeDensity] = base.density[0].map((n, i) => n * (base.density[1][i] / n) ** truncation);
 
   return {
     shape,
-    dimension: poly.dimension,
+    dimension: base.poly.dimension,
     counts: {
       vertices: nVerts,
       edges: poly.edges.length,
       faces: poly.faces.length,
-      cells: poly.dimension >= 4 ? poly.cellFaces.length : null,
+      cells: flat ? null : facetFaces.filter((faces) => faces.length).length,
     },
     // denser polytopes get fainter faces so the interior stays readable
-    faceOpacity: Math.min(1, 3 / Math.sqrt(poly.faces.length)),
+    faceOpacity: Math.min(1, 3 / Math.sqrt(faceDensity)),
+    edgeDensity,
     faceGeometry,
     radius,
     /** Edges as vertex index pairs (a stellation's concave ones too), and each vertex's projected position (x, y, z; w is dropped). */
     edges: [...poly.edges, ...creases],
     vertexCount: nVerts,
     vertex: (i) => current[i],
-    /** Colors the cells: one of COLOR_MODES (cellColors.js). */
+    /** Colors the cells: one of COLOR_MODES (cellColors.js), and whether they're brighter or darker by w. They've none till it's called. */
     setColors,
     /** Turns the shape to `rotation`, a 4x4 matrix acting on (x, y, z, w) (orientation.js). */
     turnTo(rotation) {
       // rotate from the rest pose each frame so vertices never accumulate drift
       for (let i = 0; i < rest.length; i++) current[i].copy(rest[i]).applyMatrix4(rotation);
       writePositions();
+      if (shaded) shade();
       hullStale = true;
     },
     /** Whether `point` (in the polytope's own space) is inside the shape as drawn. */

@@ -22,10 +22,12 @@ npm run build      # static site in dist/ (relative paths, any host)
 | Setting | Choices |
 | --- | --- |
 | Shape | The 5 Platonic solids, the 6 convex regular 4D polytopes, and the first stellations of the 7 that have one (octahedron, icosahedron, dodecahedron, 16-, 24-, 600- and 120-cell) |
+| Truncate | 0–100 %: cuts the corners off. The cuts meet along the edges (rectified) at 50 % in 3D, 35 % in 4D, and at 100 % only they are left: the dual (a cube's is the octahedron). A stellation's points are cut back to the shape it was made from |
 | Background | Solid, Skybox, Passthrough (XR) |
 | View Mode | Normal, 3D: SBS (3D TVs), XR: HMD Stereo, XR: Phone AR, XR: Phone Viewer |
 | Color | Spectral (by the way each cell faces: neighbours alike), Paired (parallel cells on opposite sides share a color), Random |
-| Faces | Glow, Glass, Water, Soap, Obsidian, Frosted |
+| W Brightness | On / Off: the colors get brighter toward +w and darker toward -w (4D shapes) |
+| Faces | Glow, Glass, Obsidian, Frosted, Water, Soap |
 | Edges | Off, Glow, Glass, Chrome |
 | 2D Shadow | On / Off |
 | Automatic Rotation | On / Off: the shape turns by itself, through all six planes at once, and the sliders follow |
@@ -38,11 +40,11 @@ npm run build      # static site in dist/ (relative paths, any host)
 
 | | Desktop | XR |
 | --- | --- | --- |
-| Next / previous shape | Click the shape, `Space`, `←` `→` | Trigger or pinch on the shape |
+| Next / previous shape | Click the shape, `←` `→` | Trigger or pinch on the shape |
 | Orbit / zoom | Drag / scroll | Walk; left stick moves, right stick turns |
 | Move, scale, turn the model | — | One grip moves it; both grips scale and turn |
 | Move the menu | — | Point at the panel and hold the grip |
-| Menu | `Enter` / `Esc` toggles it; `2` shadow, `P` automatic rotation, `1` hide; `Alt+2` View Mode: Normal, `Alt+3` 3D: SBS (Half); `Alt+C` Camera Tracking | Look at a button for 1 s to press it hands-free |
+| Menu | `Enter` / `Esc` toggles it; `2` shadow, `Space` or `P` automatic rotation, `1` hide; `Alt+2` View Mode: Normal, `Alt+3` 3D: SBS (Half); `Alt+C` Camera Tracking | Look at a button for 1 s to press it hands-free |
 
 ### Camera Tracking
 
@@ -53,6 +55,7 @@ The webcam as a control, windowed (`src/eye/`, threejs-ui's shared files; read o
 - `src/polytope.js`, `src/polytopeGeometry.js`: polytope data and projection
 - `src/orientation.js`: the 4D rotation, as six angles
 - `src/stellate.js`: makes the first stellations from the convex shapes
+- `src/truncate.js`: cuts their corners off, and names what's left
 - `src/Scene.jsx`, `src/App.jsx`: the scene, app state, keyboard and windowed menu
 - `src/menu.js`, `src/XRMenuPanel.jsx`: the shared options menu and its XR (canvas) panel
 - `src/cellColors.js`: the Color modes

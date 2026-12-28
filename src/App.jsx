@@ -1,13 +1,13 @@
 import Well from './Well.jsx';
 import { LINK_PREFIX, openLink } from './about.js';
-import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import Scene from './Scene.jsx';
 import { useTheme } from './useTheme.js';
 import Icon from './Icon.jsx';
-import { headerIcons } from './headerLabel.js';
+import { headerIcons, shiftHeld } from './headerLabel.js';
 import { HeaderLabel } from './HeaderLabel.jsx';
 import { PERFORMANCE_TOGGLE, setPerf } from './perf.js';
 import { usePerformance } from './usePerformance.js';
@@ -27,6 +27,7 @@ import { AUTO, choosePad, useGamepads } from './gamepads.js';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
 import { DEFAULT_SHAPE_INDEX, SHAPES, buildPolytope } from './polytopeGeometry.js';
 import { NO_ROTATION, orientation } from './orientation.js';
+import { truncatedShape } from './truncate.js';
 import {
   GYRO_SENSITIVITY,
   MENU_TOGGLE,
@@ -46,6 +47,7 @@ import {
   parseSlideEnd,
   pickedChoice,
   ROTATION,
+  TRUNCATION,
   possibleLabels,
   possibleSliderNames,
   settingItems,
@@ -184,6 +186,7 @@ function loadAccessibility() {
 
 function useViewerState() {
   const [shapeIndex, setShapeIndex] = useState(DEFAULT_SHAPE_INDEX);
+  const [truncation, setTruncation] = useState(TRUNCATION.default); // how much is cut off the shape's corners (truncate.js)
   const [background, setBackground] = useState('skybox'); // 'solid' | 'skybox' | 'passthrough'
   const [screenView, setScreenView] = useState('normal'); // outside XR: 'normal' | 'sbs' | 'sbsFull'
   const [phoneStereo, setPhoneStereo] = useState(true); // phone XR: two lens-corrected eyes
@@ -191,6 +194,7 @@ function useViewerState() {
   const [showPolytope, setShowPolytope] = useState(true);
   const [showShadow, setShowShadow] = useState(true);
   const [color, setColor] = useState('spectral'); // see cellColors.js
+  const [wBrightness, setWBrightness] = useState(false); // the colors brighter or darker by w
   const [rotation, setRotation] = useState(NO_ROTATION); // the six planes' angles, as Rotation's sliders show them (orientation.js has them)
   const [faces, setFaces] = useState('glow'); // see faceLooks.js
   const [edges, setEdges] = useState('off'); // see Edges.jsx
@@ -300,6 +304,7 @@ function useViewerState() {
       setShape: setShapeIndex,
       nextShape: () => setShapeIndex((i) => wrap(i + 1, SHAPES.length)),
       prevShape: () => setShapeIndex((i) => wrap(i - 1, SHAPES.length)),
+      setTruncation: (v) => setTruncation(snapToSlider(TRUNCATION, v)),
       setBackground,
       setScreenView,
       setPhoneStereo,
@@ -316,6 +321,7 @@ function useViewerState() {
         setRotation(NO_ROTATION);
       },
       setColor,
+      toggleWBrightness: () => setWBrightness((v) => !v),
       setFaces,
       setEdges,
       togglePause: () => setPaused((v) => !v),
@@ -360,6 +366,8 @@ function useViewerState() {
   const state = {
     shapeIndex,
     shape: SHAPES[shapeIndex],
+    truncation,
+    wBrightness,
     background,
     passthrough: background === 'passthrough',
     screenView,
@@ -390,7 +398,7 @@ function useViewerState() {
 function useKeyboard(actions) {
   useEffect(() => {
     const keymap = {
-      Space: actions.nextShape,
+      Space: actions.togglePause,
       ArrowRight: actions.nextShape,
       ArrowLeft: actions.prevShape,
       Digit1: actions.togglePolytope,
@@ -401,7 +409,9 @@ function useKeyboard(actions) {
       Escape: actions.toggleMenu,
     };
     const onKey = (e) => {
-      if (e.repeat || e.altKey || e.target.closest?.('input, select, textarea')) return; // (Alt + 2: viewKeys.js)
+      // (Alt + 2: viewKeys.js; a slider last dragged has no use for Space itself)
+      const field = e.code === 'Space' ? 'input:not([type="range"]), select, textarea' : 'input, select, textarea';
+      if (e.repeat || e.altKey || e.target.closest?.(field)) return;
       const action = keymap[e.code];
       if (!action) return;
       e.preventDefault();
@@ -725,13 +735,32 @@ function Panel({ panel, onSelect, error, size, onResize, stretch }) {
   );
 }
 
+/**
+ * The Header Label with the `modes`' icons (headerIcons). Orbit's is what turns now: a mouse drag's own
+ * mode while there's one, Object while Shift's held (Shift + right-drag), else the setting.
+ */
+function WindowedHeader({ modes, ...props }) {
+  const [orbit, setOrbit] = useState(orbitMode.on);
+  useEffect(() => {
+    let frame;
+    const tick = () => {
+      setOrbit(orbitMode.drag ?? (orbitMode.on || (getLastInput() === 'mk' && shiftHeld())));
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <HeaderLabel {...props} icons={headerIcons({ ...modes, orbit })} />;
+}
+
 export default function App() {
   const [viewerState, actions] = useViewerState();
   const [theme, setTheme] = useTheme('4d-viewer'); // Options → Display → Theme
   const perfMenu = usePerformance('4d-viewer', { vsync: viewerState.vsync });
   useKeyboard(actions);
-  const poly = useMemo(() => buildPolytope(viewerState.shapeIndex), [viewerState.shapeIndex]);
-  useLayoutEffect(() => poly.setColors(viewerState.color), [poly, viewerState.color]);
+  const truncation = useDeferredValue(viewerState.truncation); // (the biggest shapes take a while: the slider doesn't wait for them)
+  const poly = useMemo(() => buildPolytope(viewerState.shapeIndex, truncation), [viewerState.shapeIndex, truncation]);
+  useLayoutEffect(() => poly.setColors(viewerState.color, viewerState.wBrightness), [poly, viewerState.color, viewerState.wBrightness]);
 
   const support = useXRSupport();
   const phone = useMemo(isPhone, []);
@@ -920,6 +949,7 @@ export default function App() {
     else if (settingItems(items).find((item) => item.id === id)?.dropdown) actions.toggleDropdown(id, items);
     else if (id.startsWith(LINK_PREFIX)) openLink(id);
     else if (id === 'shadow') actions.toggleShadow();
+    else if (id === 'wBrightness') actions.toggleWBrightness();
     else if (id === 'rotate') actions.togglePause();
     else if (id === 'resetRotation') actions.resetRotation();
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
@@ -938,6 +968,7 @@ export default function App() {
   };
   const slideTo = (id, value) => {
     if (id in NO_ROTATION) actions.setRotation(id, value);
+    else if (id === 'truncate') actions.setTruncation(value);
     else if (id === 'volume') actions.setVolume(value);
     else if (id === 'textSize') actions.dragTextSize(value);
     else if (id === 'xrResolution') actions.setXRResolution(value);
@@ -992,7 +1023,7 @@ export default function App() {
   const hudSizes = { performance: { size: perfMenu.size, onResize: perfMenu.setSize } };
   const sbs = SCREEN_STEREO_VIEWS.includes(state.view) ? (state.view === 'sbsFull' ? 'full' : 'half') : null;
   // the Header Label: the shape's name and Schläfli symbol
-  const header = { view: VIEW_ICONS[state.view], parts: [shapeLabel(state.shape)] };
+  const header = { view: VIEW_ICONS[state.view], parts: [shapeLabel(truncatedShape(state.shape, state.truncation, SHAPES))] };
 
   return (
     <>
@@ -1016,8 +1047,7 @@ export default function App() {
         )
       ) : (
         <>
-          {/* (no Shift icon swap: here Shift + drag swings, it doesn't give the other orbit mode) */}
-          <HeaderLabel parts={header.parts} icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on, headTurning: tracking.headTurning, headTracking: tracking.headTracking })} sbs={sbs} />
+          <WindowedHeader parts={header.parts} modes={{ view: header.view, input, gyro: gyroUse.on, headTurning: tracking.headTurning, headTracking: tracking.headTracking }} sbs={sbs} />
           <Hud panels={leftPanels} onSelect={onSelect} error={menuError} sbs={sbs} resizable sizes={hudSizes} />
           <HeadGuide guide={tracking.guide} sbs={sbs} />
           {tracking.open && (

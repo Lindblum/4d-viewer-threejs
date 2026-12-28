@@ -25,11 +25,15 @@ const sum = (points) => points.reduce((total, p) => total.add(p), new Vector4(0,
  *     others in a valley) into polygons, as indices into [...verts, ...innerPoints]
  *   creases: those concave edges, less any that lie along `edges`, as pairs of the same
  *   hullFaces: triangles in every side of its convex hull
+ *
+ * `cut` (0 to 1, not 1 itself: that's the old shape again) has every tip cut off (Options → Truncate),
+ * parallel to the facet beneath it and that share of the way down to it.
  */
-export function stellate(poly) {
+export function stellate(poly, cut = 0) {
   const flat = poly.dimension === 3;
   const corners = poly.verts;
   const oldFaces = poly.faces;
+  const oldCellFaces = poly.cellFaces;
   const facets = flat ? poly.faces : poly.cellFaces.map((faces) => [...new Set(faces.flatMap((f) => poly.faces[f]))]);
   const apexes = findApexes(facets.map((facet) => facet.map((v) => corners[v])));
 
@@ -91,14 +95,14 @@ export function stellate(poly) {
     outline.forEach((a, i) => {
       const b = outline[(i + 1) % outline.length];
       const ends = !crossing ? [a, b] : isTip(a) ? [a, runsOnTo(outline, a, b)] : [b, runsOnTo(outline, b, a)];
-      edges.set(edgeKey(...ends), ends);
+      edges.set(edgeKey(...ends), { ends, outline });
     });
 
   // The old edges are the concave ones. (A pentagon's sides run on past its corners, so
   // they're part of the new edges already; a triangle's only cross those, or don't touch them.)
   const alongEdges = oldFaces[0].length === 5;
   const creases = alongEdges ? [] : [...facesAt.keys()].filter((key) => !edges.has(key)).map((key) => key.split(',').map(Number));
-  const cut = (outline) => {
+  const cutUp = (outline) => {
     if (outline.length === 3) return [outline];
     const n = outline.length;
     const tips = outline.flatMap((tip, i) => (isTip(tip) ? [[outline[(i + n - 1) % n], tip, outline[(i + 1) % n]]] : []));
@@ -106,14 +110,16 @@ export function stellate(poly) {
     return core.length > 2 ? [core, ...tips] : tips;
   };
 
+  if (cut > 0) return truncateTips();
+
   // Vertices first, then the inner points
   const renumber = (i) => (!crossing ? i : isTip(i) ? i - corners.length : i + apexes.length);
   poly.verts = crossing ? apexes : points;
   poly.innerPoints = crossing ? corners : [];
-  poly.parts = outlines.map((outline) => cut(outline).map((part) => part.map(renumber)));
+  poly.parts = outlines.map((outline) => cutUp(outline).map((part) => part.map(renumber)));
   poly.creases = creases.map((ends) => ends.map(renumber));
   poly.faces = outlines.map((outline) => outline.filter((i) => !crossing || isTip(i)).map(renumber));
-  poly.edges = [...edges.values()].map((ends) => ends.map(renumber));
+  poly.edges = [...edges.values()].map(({ ends }) => ends.map(renumber));
 
   if (flat) poly.hullFaces = outerTriangles(poly.verts);
   else if (cellsRound <= 4) poly.hullFaces = nearestTriangles(poly.verts); // a 24-cell or 600-cell
@@ -125,6 +131,67 @@ export function stellate(poly) {
     });
     const between = cellsOf.flatMap(([c, d], f) => oldFaces[f].map((v) => [v, apex(c), apex(d)]));
     poly.hullFaces = [...over, ...between];
+  }
+
+  /** The same with its tips cut off: a point down each side of each, and a small copy of its facet across them. */
+  function truncateTips() {
+    const cuts = [];
+    const cutIds = facets.map((facet, f) => new Map(facet.map((v) => [v, cuts.push(apexes[f].clone().lerp(corners[v], cut)) - 1])));
+    const cutAt = (tip, corner) => cutIds[tip - corners.length].get(corner);
+    const corner = (v) => cuts.length + v;
+    const blunt = (outline) =>
+      outline.flatMap((v, i) => (isTip(v) ? [cutAt(v, outline.at(i - 1)), cutAt(v, outline[(i + 1) % outline.length])] : [corner(v)]));
+    // an edge's end, cut back toward its other: the point on the side of the tip that runs that way
+    const cutBack = (end, other, outline) => {
+      if (!isTip(end)) return corner(end);
+      const way = minus(points[other], points[end]).normalize();
+      const i = outline.indexOf(end);
+      const beside = [outline.at(i - 1), outline[(i + 1) % outline.length]];
+      return cutAt(end, beside.find((v) => isNear(minus(points[v], points[end]).normalize(), way)));
+    };
+
+    poly.verts = crossing ? cuts : [...cuts, ...corners];
+    poly.innerPoints = crossing ? corners : [];
+    poly.parts = outlines.map((outline) => cutUp(outline).map(blunt));
+    poly.creases = creases.map((ends) => ends.map(corner));
+    poly.edges = [...edges.values()].map(({ ends: [a, b], outline }) => [cutBack(a, b, outline), cutBack(b, a, outline)]);
+    poly.faces = outlines.map(blunt);
+    poly.cellFaces = flat ? poly.cellFaces : poly.cellFaces.map((faces) => [...faces]);
+    poly.capsOf = facets.map(() => []); // (in 3D: each face's)
+    const addCap = (facet, face) => {
+      const cap = oldFaces[face].map((v) => cutIds[facet].get(v));
+      poly.parts.push([cap]);
+      return poly.faces.push(cap) - 1;
+    };
+    if (flat) facets.forEach((_, f) => poly.capsOf[f].push(addCap(f, f)));
+    else
+      cellsOf.forEach((pair, f) => {
+        // a copy of the cell, each of its faces the end of a spike of the cell across it
+        for (const c of pair) {
+          const cap = addCap(c, f);
+          for (const d of pair) poly.cellFaces[d].push(cap);
+        }
+      });
+
+    // Its hull: the cuts, a side over each old corner, and what joins them over the old edges
+    poly.hullFaces = poly.faces.slice(outlines.length);
+    for (const [key, around] of facesAt) {
+      const [a, b] = key.split(',').map(Number);
+      const facetsRound = [...new Set(flat ? around : around.flatMap((f) => cellsOf[f]))];
+      for (const pair of flat ? [around] : around.map((f) => cellsOf[f])) {
+        const [c, d] = pair;
+        poly.edges.push([cutIds[c].get(a), cutIds[c].get(b)], [cutIds[d].get(a), cutIds[d].get(b)]);
+        poly.hullFaces.push([cutIds[c].get(a), cutIds[c].get(b), cutIds[d].get(a)]);
+        // (old corners that are vertices may stick out between the cuts, the edges between them too)
+        if (crossing) continue;
+        for (const v of [a, b]) poly.hullFaces.push([corner(v), cutIds[c].get(v), cutIds[d].get(v)]);
+        for (const facet of pair) poly.hullFaces.push([corner(a), corner(b), cutIds[facet].get(a)]);
+      }
+      if (!flat) for (const v of [a, b]) poly.hullFaces.push(facetsRound.slice(0, 3).map((c) => cutIds[c].get(v)));
+    }
+    if (flat) corners.forEach((_, v) => poly.hullFaces.push(cutIds.filter((ids) => ids.has(v)).slice(0, 3).map((ids) => ids.get(v))));
+    const seen = new Set();
+    poly.edges = poly.edges.filter((ends) => !seen.has(edgeKey(...ends)) && seen.add(edgeKey(...ends)));
   }
 }
 

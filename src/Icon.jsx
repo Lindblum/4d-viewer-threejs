@@ -39,6 +39,18 @@ const headset = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="n
 <path d="M3 11.5H1.75M21 11.5h1.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
 </svg>`;
 
+// Truncate: a shape with its point cut off
+const truncate = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<path d="M8.5 9.75h7l5.25 10H3.25l5.25-10Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M9.9 7 12 3l2.1 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.6 2.4"/>
+</svg>`;
+
+// W Brightness: half dark, half light
+const wBrightness = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="8.25" stroke="currentColor" stroke-width="1.5"/>
+<path d="M12 3.75a8.25 8.25 0 0 1 0 16.5V3.75Z" fill="currentColor"/>
+</svg>`;
+
 // Rotation's sliders: a pair of axes, and the turn from one to the other
 const rotationPlane = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <path d="M4.75 3.25v16h16M4.75 7.25a12 12 0 0 1 12 12M8.75 4.75l-4 2.5 3 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -239,7 +251,9 @@ const ICONS = {
   stereoConvergence,
   phone,
   phoneViewer,
+  truncate,
   color: recolour(bucket),
+  wBrightness,
   rotationPlane,
   resetRotation,
   faces: recolour(diamond),

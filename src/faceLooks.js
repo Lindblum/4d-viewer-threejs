@@ -8,8 +8,8 @@ import * as THREE from 'three';
 // Faces carry no normals (they move every frame), so the lit looks use flat
 // shading: the normal comes from screen-space derivatives, always toward the viewer.
 
-export const FACE_LOOKS = ['glow', 'glass', 'water', 'soap', 'obsidian', 'frosted'];
-export const FACE_LOOK_LABELS = { glow: 'Glow', glass: 'Glass', water: 'Water', soap: 'Soap', obsidian: 'Obsidian', frosted: 'Frosted' };
+export const FACE_LOOKS = ['glow', 'glass', 'obsidian', 'frosted', 'water', 'soap'];
+export const FACE_LOOK_LABELS = { glow: 'Glow', glass: 'Glass', obsidian: 'Obsidian', frosted: 'Frosted', water: 'Water', soap: 'Soap' };
 const WAVE_HEIGHT = 0.03; // in model units: with WAVE_SCALE, sets how steep the ripples are
 const WAVE_SCALE = 4.5; // waves per unit, roughly: several ripples across each face
 const WAVE_SHINE = 0.4; // the light the ripple slopes catch (see addWaves)

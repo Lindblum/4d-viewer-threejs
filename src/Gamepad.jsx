@@ -17,6 +17,7 @@ import { cameraPanel } from './cameraPanel.js';
 //
 // - The left stick moves you about (level, the way you face), the right looks round (turns the view
 //   where it stands). Held in (L3): twice as fast. The D-pad's up / down: rise, sink.
+// - L2 / R2: zoom out / in, as the wheel does; pulled further, faster.
 // - Controls → Gyro Turning: turning the pad itself turns and tilts the view as the right stick
 //   looks round (gyro.js, gyroUse); not while a menu has the focus.
 // - A: the next shape. The D-pad's left / right: the shape before / after (as the arrow keys).
@@ -33,6 +34,7 @@ const DEAD_ZONE = 0.15;
 const MOVE_SPEED = 1.5; // m/s at full tilt
 const SPRINT = 2; // L3 held: moving this many times as fast
 const LOOK_RATE = 1.5; // radians per second at full tilt
+const ZOOM_RATE = 1.2; // a trigger pulled right in: e^this times as far, or near, each second
 const MENU_TILT = 0.6; // a stick tilted this far steps (as Grab.jsx's)...
 const MENU_REPEAT = [0.4, 0.12]; // ...again after this long held, then this often
 // the standard mapping's buttons
@@ -43,9 +45,10 @@ const EDGES = ['A', 'B', 'X', 'Y', 'view', 'R3', 'start', 'up', 'down', 'left', 
 export const gyroUse = { on: false, sensitivity: 1 };
 /** Controls → Orbit: Object (`on`: the right stick orbits the shape, the left drag the point looked at), else User
  *  (they turn the view where you stand). View or R3 switches it, as the menu's toggle does (`toggle`, set by
- *  App.jsx: the setting, saved). */
+ *  App.jsx: the setting, saved). `drag`: what a mouse drag under way does, whatever the setting (true: orbits; null: none). */
 export const orbitMode = {
   on: false,
+  drag: null,
   toggle() {
     this.on = !this.on;
   },
@@ -83,6 +86,9 @@ function unfocus() {
 
 const shaped = (v) => (Math.abs(v) < DEAD_ZONE ? 0 : (v - Math.sign(v) * DEAD_ZONE) / (1 - DEAD_ZONE));
 
+/** How far a trigger's pulled, 0 to 1 (past a little play: some don't rest at 0). */
+const pull = (button) => Math.max(0, ((button?.value ?? 0) - 0.05) / 0.95);
+
 let activeIndex = null; // the pad last used (its index in getGamepads())
 
 /** Whether a pad's being used: a button pressed, or a stick pushed past half way. */
@@ -112,6 +118,7 @@ function readPad() {
     ls: { x: shaped(pad.axes[0] ?? 0), y: shaped(pad.axes[1] ?? 0) },
     rs: { x: shaped(pad.axes[2] ?? 0), y: shaped(pad.axes[3] ?? 0) },
   };
+  out.zoom = pull(pad.buttons[BUTTON.LT]) - pull(pad.buttons[BUTTON.RT]); // (> 0: out)
   for (const [name, i] of Object.entries(BUTTON)) out[name] = Boolean(pad.buttons[i]?.pressed);
   return out;
 }
@@ -285,6 +292,7 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
       if (pressedNow('X')) actions.togglePause();
       if (pressedNow('Y')) actions.toggleShadow();
       if (pressedNow('view') || pressedNow('R3')) orbitMode.toggle(); // (Controls → Orbit)
+      if (controls?.dollyIn && pad.zoom) unleaned(camera, () => controls.dollyIn(Math.exp(pad.zoom * ZOOM_RATE * dt))); // (over 1: out)
       // you: moved about and looking round
       const rise = (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
       if (controls && (pad.ls.x || pad.ls.y || pad.rs.x || pad.rs.y || rise)) {

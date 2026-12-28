@@ -9,6 +9,7 @@ import { gamepadItem } from './gamepads.js';
 import { ABOUT_LINKS, LINK_PREFIX, aboutRows } from './about.js';
 import { SHAPES } from './polytopeGeometry.js';
 import { NO_ROTATION, ROTATION_PLANES } from './orientation.js';
+import { truncatedShape } from './truncate.js';
 import { COLOR_LABELS, COLOR_MODES } from './cellColors.js';
 import { FACE_LOOKS, FACE_LOOK_LABELS } from './faceLooks.js';
 import { EDGE_LOOKS, EDGE_LOOK_LABELS } from './Edges.jsx';
@@ -19,6 +20,8 @@ import { THEMES, themeLabel, themeOptions } from './theme.js';
 
 /** Rotation's sliders (degrees), one for each pair of axes. `stride`: a gamepad's step. */
 export const ROTATION = { min: -180, max: 180, step: 1, stride: 5, default: 0 };
+/** Truncate's slider. `stride`: a gamepad's step. */
+export const TRUNCATION = { min: 0, max: 1, step: 0.01, stride: 0.05, default: 0 };
 const AXIS_NAMES = ['x (across)', 'y (up)', 'z (toward you)', 'w (the fourth)'];
 
 const COLOR_TITLES = {
@@ -229,7 +232,7 @@ export function menuItems(state, env) {
   const controls = group('controls', 'Controls', 'controls', ['orbit', 'gamepad', 'gyroTurning', 'findGyro', 'gyroSensitivity', ...CAMERA_ITEMS]);
   if (controls.group.open) controls.group.guide = controlsGuide(input, CONTROLS);
   return [
-    group('model', 'Model', 'shape', ['shape', 'color', 'faces', 'edges', 'shadow']),
+    group('model', 'Model', 'shape', ['shape', 'truncate', 'color', 'wBrightness', 'faces', 'edges', 'shadow']),
     group('rotation', 'Rotation', 'rotate', ['rotate', ...ROTATION_ITEMS, 'resetRotation']),
     controls,
     group('display', 'Display', 'display', ['theme', 'view', 'stereoDepth', 'stereoConvergence', 'background', 'vsync', 'xrResolution']),
@@ -267,8 +270,8 @@ function settingsById(state, env) {
       title: inXRView
         ? 'Not in XR'
         : state.orbit === 'object'
-          ? 'Left-drag and the right stick orbit round the shape; right-drag turns the view where you stand. R3 or View switches it'
-          : 'Left-drag and the right stick turn the view where you stand; right-drag orbits. R3 or View switches it',
+          ? 'Left-drag and the right stick orbit round the shape. Right-drag always turns the view where you stand, Shift + right-drag orbits. R3 or View switches it'
+          : 'Left-drag and the right stick turn the view where you stand, as right-drag always does; Shift + right-drag orbits round the shape. R3 or View switches it',
     },
     gamepadItem(state.gamepad, env.gamepads, (choices, current) => dropdown(state, 'gamepad', choices, current), inXRView), // (gamepads.js)
     {
@@ -378,11 +381,27 @@ function settingsById(state, env) {
         : 'Needs a 3D View Mode',
     },
     {
+      id: 'truncate',
+      label: `Truncate: ${percent(state.truncation)}`,
+      icon: 'truncate',
+      slider: { ...TRUNCATION, value: state.truncation },
+      title: state.shape.base
+        ? `Cuts the points off, down to the ${SHAPES.find(({ id }) => id === state.shape.base).name} at 100%`
+        : `Cuts the corners off; at 100% only the cuts are left: a ${truncatedShape(state.shape, 1, SHAPES).name}`,
+    },
+    {
       id: 'color',
       label: `Color: ${COLOR_LABELS[state.color]}`,
       icon: 'color',
       dropdown: dropdown(state, 'color', COLOR_MODES.map((mode) => ({ value: mode, label: COLOR_LABELS[mode], title: COLOR_TITLES[mode] })), state.color),
       title: COLOR_TITLES[state.color],
+    },
+    {
+      id: 'wBrightness',
+      label: `W Brightness: ${state.wBrightness ? 'On' : 'Off'}`,
+      icon: 'wBrightness',
+      disabled: Boolean(state.shape.flat),
+      title: state.shape.flat ? 'Needs a 4D Shape' : 'Colors by the fourth dimension too: brighter toward +w, darker toward -w',
     },
     {
       id: 'faces',
@@ -473,7 +492,7 @@ function labelSets(env) {
     for (const flag of [false, true])
       for (const background of backgrounds)
         for (const view of env.views)
-          for (const item of Object.values(settingsById({ theme: 'light', shape, showShadow: flag, paused: flag, background, view, rotation: NO_ROTATION, color: 'spectral', faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, orbit: flag ? 'object' : 'user', gyroTurning: flag, gyroSensitivity: 1 }, env))) {
+          for (const item of Object.values(settingsById({ theme: 'light', shape, truncation: 1, wBrightness: flag, showShadow: flag, paused: flag, background, view, rotation: NO_ROTATION, color: 'spectral', faces: 'glow', edges: 'off', dropdowns: [], volume: 1, textSize: 1, controllerGuide: flag, vsync: flag, xrResolution: 1, xrResolutionActive: null, stereoDepth: 1, stereoConvergence: 10, orbit: flag ? 'object' : 'user', gyroTurning: flag, gyroSensitivity: 1 }, env))) {
             labels.add(item.label);
             if (item.slider) sliderNames.add(splitLabel(item.label).name);
           }
