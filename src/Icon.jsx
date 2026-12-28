@@ -21,6 +21,7 @@ import volumeMute from 'lineicons/assets/svgs/regular/volume-mute.svg?raw';
 import gauge from 'lineicons/assets/svgs/regular/gauge-1.svg?raw';
 import mouse from 'lineicons/assets/svgs/regular/mouse-2.svg?raw';
 import { orbitObject, orbitUser } from './orbitIcons.js';
+import { cameraIcons } from './eye/icons.js';
 
 // Lineicons ship with a fixed fill; recolour to follow the surrounding text
 // and size to the font.
@@ -189,6 +190,7 @@ const inputTouch = inputIcon('M9.5 14.75V8.5a1.5 1.5 0 0 1 3 0v4.75l4.4.9a2 2 0 
 const inputXR = inputIcon('M10 7.25a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM6.25 7.25h.01M4.5 10.6l1.15 8.2a1.8 1.8 0 0 0 3.55-.5l-1-7.85M21.5 7.25a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM17.75 7.25h.01M19.5 10.6l-1.15 8.2a1.8 1.8 0 0 1-3.55-.5l1-7.85');
 
 const ICONS = {
+  ...cameraIcons, // (Camera Tracking's: eye/icons.js)
   theme: recolour(themeSvg),
   themeLight: recolour(themeLightSvg),
   themeDark: recolour(themeDarkSvg),

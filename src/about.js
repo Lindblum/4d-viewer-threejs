@@ -18,8 +18,8 @@ export const openLink = (id) => window.open(id.slice(LINK_PREFIX.length), '_blan
 export const aboutRows = (title) => [
   [title, 'Turn regular polytopes, in three dimensions and four, on the screen, in stereo or in XR', 0],
   ['Version', commit ? `${version} (${commit}), ${date}` : `${version} (development)`, 0],
-  ['Built With', `three.js r${REVISION}, React ${REACT}, react-three (fiber, drei, xr), Lineicons`, 0],
+  ['Built With', `three.js r${REVISION}, React ${REACT}, react-three (fiber, drei, xr), MediaPipe, Lineicons`, 0],
   ['Source', SOURCE, 0],
-  ['Assets', 'Sky: ESO/S. Brunier (CC BY 4.0), recoloured', 0],
-  ['Privacy', 'Nothing you do here is sent anywhere. Settings are kept in this browser', 0],
+  ['Assets', 'Sky: ESO/S. Brunier (CC BY 4.0), recoloured. Face model: MediaPipe (Google)', 0],
+  ['Privacy', 'Nothing you do here is sent anywhere: the camera, if you turn it on, is read on this device. Settings are kept in this browser', 0],
 ];

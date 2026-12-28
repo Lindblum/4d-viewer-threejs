@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { look, orbit, swing } from './viewTurns.js';
 import { orbitMode } from './Gamepad.jsx';
+import { unleaned } from './HeadCamera.jsx';
 
 const LOOK_TURN = Math.PI / 2; // radians a right drag the view's height turns it (as xr-music-threejs's mouse look)
 const ORBIT_EASE_S = 0.06; // seconds: the time constant of a left drag's glide
@@ -58,9 +59,11 @@ export function MouseTurns({ model }) {
         pending.current.pitch -= dy * k;
         return;
       }
-      if (drag.kind === 'swing' && model.current) swing(camera, controls, model.current.position, -dx * k, -dy * k);
-      else look(camera, controls, (-dx * LOOK_TURN) / el.clientHeight, (-dy * LOOK_TURN) / el.clientHeight);
-      controls.update();
+      unleaned(camera, () => {
+        if (drag.kind === 'swing' && model.current) swing(camera, controls, model.current.position, -dx * k, -dy * k);
+        else look(camera, controls, (-dx * LOOK_TURN) / el.clientHeight, (-dy * LOOK_TURN) / el.clientHeight);
+        controls.update();
+      });
     };
     const onUp = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -93,8 +96,10 @@ export function MouseTurns({ model }) {
     const yaw = p.yaw * f, pitch = p.pitch * f;
     p.yaw -= yaw;
     p.pitch -= pitch;
-    orbit(camera, controls, _center.copy(controls.target), yaw, pitch);
-    controls.update();
+    unleaned(camera, () => {
+      orbit(camera, controls, _center.copy(controls.target), yaw, pitch);
+      controls.update();
+    });
   });
 
   return null;

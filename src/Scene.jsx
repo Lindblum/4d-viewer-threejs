@@ -20,6 +20,7 @@ import { SCREEN_STEREO_VIEWS } from './menu.js';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
 import { SideBySide } from './SideBySide.jsx';
 import { GamepadControls } from './Gamepad.jsx';
+import { HeadCamera } from './HeadCamera.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -300,7 +301,7 @@ function Player({ model, panels, poly, textSize, homeScale, children }) {
  * { view (its icon), parts } in XR, `onSelect(id)` for their buttons.
  * `menuOverlay`: the page shows Options over the scene (Phone AR), so no panel in it.
  */
-export default function Scene({ poly, state, actions, panels, header, onSelect, menuOverlay, phone }) {
+export default function Scene({ poly, state, tracking, actions, panels, header, onSelect, menuOverlay, phone }) {
   const inSession = useXR((s) => s.mode === 'immersive-vr' || s.mode === 'immersive-ar');
   const inAR = useXR((s) => s.mode === 'immersive-ar');
   // a phone's AR session drawn as two lens-corrected eyes
@@ -392,6 +393,7 @@ export default function Scene({ poly, state, actions, panels, header, onSelect, 
           <OrbitControls makeDefault target={POLY_POSITION} enableDamping minDistance={0.5} maxDistance={20} mouseButtons={MOUSE_BUTTONS} />
           <SmoothDolly />
           <MouseTurns model={model} />
+          <HeadCamera tracking={tracking} settings={state} enabled={!immersive} />
         </IfInSessionMode>
       )}
     </>

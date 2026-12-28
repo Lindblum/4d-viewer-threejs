@@ -7,6 +7,9 @@ import { PERFORMANCE_TOGGLE } from './perf.js';
 import { playTick } from './sound.js';
 import { takeGyro } from './gyro.js';
 import { look, orbit } from './viewTurns.js';
+import { unleaned } from './HeadCamera.jsx';
+import { chosenPads } from './gamepads.js';
+import { cameraPanel } from './cameraPanel.js';
 
 // A gamepad, windowed (standard mapping; in XR the controllers are the gamepads, see Grab.jsx and
 // Scene.jsx's Player). The sticks as physics-sandbox-threejs's Gamepad.jsx:
@@ -52,6 +55,8 @@ export const orbitMode = {
  * in the panel gave it, kept with no gamepad connected, the rest of the screen dimmed all the same) }.
  */
 const padMenu = { active: false, id: null, clicked: false };
+/** Whether a menu has the focus (the Camera Tracking panel too): the view isn't turned by the gyro or the head. */
+export const menuFocused = () => padMenu.active || cameraPanel.open;
 
 /** Options' item `id` lit (null: none), in the windowed panel (both copies, in 3D: SBS); the rest of the screen dimmed while it has the focus. */
 function light(id) {
@@ -88,7 +93,7 @@ const inUse = (p) => p.buttons.some((b) => b.pressed) || p.axes.some((v) => Math
  * (its buttons held then aren't fresh presses). As physics-sandbox-threejs's.
  */
 function readPad() {
-  const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p?.connected);
+  const pads = chosenPads();
   const used = pads.find((p) => p.index !== activeIndex && inUse(p));
   let switched = false;
   if (used) {
@@ -181,10 +186,18 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
     wasOpen.current = open;
     // Controls → Gyro Turning: the degrees the pad's turned since last frame (taken every frame, so none pile up while it's off)
     const gyro = takeGyro();
-    if (gyroUse.on && enabled && controls && !padMenu.active && (gyro.yaw || gyro.pitch)) {
+    if (gyroUse.on && enabled && controls && !menuFocused() && (gyro.yaw || gyro.pitch)) {
       const k = gyroUse.sensitivity * THREE.MathUtils.DEG2RAD;
-      look(camera, controls, gyro.yaw * k, gyro.pitch * k); // (yaw +: turned left; pitch +: up)
-      controls.update();
+      unleaned(camera, () => {
+        look(camera, controls, gyro.yaw * k, gyro.pitch * k); // (yaw +: turned left; pitch +: up)
+        controls.update();
+      });
+    }
+    if (cameraPanel.open) {
+      // (the Camera Tracking panel reads the pad itself; what's held as it closes isn't pressed then)
+      const held = enabled ? readPad() : null;
+      was.current = held ? buttonsOf(held) : {};
+      return;
     }
     const pad = enabled ? readPad() : null;
     if (!pad) {
@@ -281,12 +294,14 @@ export function GamepadControls({ enabled, options, onSelect, actions, model }) 
           .addScaledVector(_forward, -pad.ls.y)
           .addScaledVector(camera.up, rise) // (up the screen, either way up)
           .multiplyScalar(MOVE_SPEED * (pad.L3 ? SPRINT : 1) * dt);
-        camera.position.add(_move);
-        controls.target.add(_move); // (the point looked at with it, so the view doesn't turn)
-        const yaw = -pad.rs.x * LOOK_RATE * dt, pitch = -pad.rs.y * LOOK_RATE * dt;
-        if (orbitMode.on && model?.current && (yaw || pitch)) orbit(camera, controls, model.current.position, yaw, pitch);
-        else look(camera, controls, yaw, pitch);
-        controls.update();
+        unleaned(camera, () => {
+          camera.position.add(_move);
+          controls.target.add(_move); // (the point looked at with it, so the view doesn't turn)
+          const yaw = -pad.rs.x * LOOK_RATE * dt, pitch = -pad.rs.y * LOOK_RATE * dt;
+          if (orbitMode.on && model?.current && (yaw || pitch)) orbit(camera, controls, model.current.position, yaw, pitch);
+          else look(camera, controls, yaw, pitch);
+          controls.update();
+        });
       }
     }
     was.current = buttonsOf(pad);

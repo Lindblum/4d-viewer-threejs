@@ -4,6 +4,8 @@
 // dropdown opens a list of choices beneath it (a chevron on its right); a
 // slider sets a value along its track; the rest toggle when pressed.
 
+import { CAMERA_ITEMS, cameraItems } from './eye/options.js';
+import { gamepadItem } from './gamepads.js';
 import { ABOUT_LINKS, LINK_PREFIX, aboutRows } from './about.js';
 import { SHAPES } from './polytopeGeometry.js';
 import { FACE_LOOKS, FACE_LOOK_LABELS } from './faceLooks.js';
@@ -212,7 +214,7 @@ export function menuItems(state, env) {
   });
   // Controls: the gyro's settings, then a drawing of what the input last touched does (controlsGuide.js)
   const input = env.input ?? 'mk';
-  const controls = group('controls', 'Controls', 'controls', ['orbit', 'gyroTurning', 'findGyro', 'gyroSensitivity']);
+  const controls = group('controls', 'Controls', 'controls', ['orbit', 'gamepad', 'gyroTurning', 'findGyro', 'gyroSensitivity', ...CAMERA_ITEMS]);
   if (controls.group.open) controls.group.guide = controlsGuide(input, CONTROLS);
   return [
     group('model', 'Model', 'shape', ['shape', 'faces', 'edges', 'shadow', 'rotate']),
@@ -234,6 +236,10 @@ function settingsById(state, env) {
   const screenStereo = SCREEN_STEREO_VIEWS.includes(state.view);
   const inXRView = XR_VIEWS.includes(state.view);
   const gyro = env.gyro ?? {}; // { supported (WebHID), name (the connected pad, or null), status }
+  // Camera, Camera Tracking (its panel), Head Tracking and Head Turning (eye/options.js; HeadCamera.jsx)
+  const tracking = cameraItems(state, env, (choices, current) => dropdown(state, 'camera', choices, current), {
+    recentre: 'Set Home Position, in Camera Tracking',
+  }).map((item) => (inXRView ? { ...item, disabled: true, dropdown: undefined, title: 'Not in XR: the headset follows your head there' } : item));
   const noWebHID = "This browser can't read a gamepad's gyro (it needs WebHID: Chrome or Edge on a computer)";
   const items = [
     // --- Controls: what the view turns round (Gamepad.jsx's orbitMode), then a gamepad's gyro beside the right stick (gyro.js; as physics-sandbox-threejs) ---
@@ -248,6 +254,7 @@ function settingsById(state, env) {
           ? 'Left-drag and the right stick orbit round the shape; right-drag turns the view where you stand. R3 or View switches it'
           : 'Left-drag and the right stick turn the view where you stand; right-drag orbits. R3 or View switches it',
     },
+    gamepadItem(state.gamepad, env.gamepads, (choices, current) => dropdown(state, 'gamepad', choices, current), inXRView), // (gamepads.js)
     {
       id: 'gyroTurning',
       label: `Gyro Turning: ${state.gyroTurning ? 'On' : 'Off'}`,
@@ -280,6 +287,7 @@ function settingsById(state, env) {
       disabled: !gyro.name || !state.gyroTurning || inXRView,
       title: !state.gyroTurning ? 'Turn Gyro Turning on first' : gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
     },
+    ...tracking,
     {
       id: 'shape',
       label: `Shape: ${shapeLabel(state.shape)}`,
@@ -449,6 +457,8 @@ function labelSets(env) {
     labels.add(`VSync: ${flag ? 'On' : 'Off'}`);
   }
   // the gyro's, whatever's connected
+  labels.add('Camera: Integrated Camera'); // (a longer name's cut short)
+  labels.add('Gamepad: Switch Pro Controller');
   labels.add('Gyro Turning: No Gyro Found');
   labels.add(`Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`);
   labels.add('Gyro Controller: No Gyro in It');

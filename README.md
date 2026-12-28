@@ -28,7 +28,7 @@ npm run build      # static site in dist/ (relative paths, any host)
 | Edges | Off, Glow, Glass, Chrome |
 | 2D Shadow, Rotate | On / Off |
 
-- **Performance**: the gauge button (top left, above the VR button; in XR on the left controller, above View) shows frame rate, CPU and GPU load, draw calls, triangles, resolution and cache; it never pauses anything, and stays as you left it.
+- **Performance** (`Alt+P`): the gauge button (top left, above the VR button; in XR on the left controller, above View) shows frame rate, CPU and GPU load, draw calls, triangles, resolution and cache; it never pauses anything, and starts closed.
 - **Header Label**, top middle (in XR, low in front of your chest): the view, orbit and input icons, then the shape's name and Schläfli symbol.
 
 ## Controls
@@ -39,7 +39,11 @@ npm run build      # static site in dist/ (relative paths, any host)
 | Orbit / zoom | Drag / scroll | Walk; left stick moves, right stick turns |
 | Move, scale, turn the model | — | One grip moves it; both grips scale and turn |
 | Move the menu | — | Point at the panel and hold the grip |
-| Menu | `Enter` / `Esc` toggles it; `2` shadow, `P` rotate, `1` hide; `Alt+2` View Mode: Normal, `Alt+3` 3D: SBS (Half) | Look at a button for 1 s to press it hands-free |
+| Menu | `Enter` / `Esc` toggles it; `2` shadow, `P` rotate, `1` hide; `Alt+2` View Mode: Normal, `Alt+3` 3D: SBS (Half); `C` Camera Tracking | Look at a button for 1 s to press it hands-free |
+
+### Camera Tracking
+
+The webcam as a control, windowed (`src/eye/`, threejs-ui's shared files; read on this device with MediaPipe's face landmarker, never sent). Options → Controls: **Camera** picks it; **Camera Tracking** (`C`) opens its panel, with the picture, Set Home Position and the finer settings; **Head Tracking** leans the view the way your head moves from home; **Head Turning** turns it with your face, and back, on top of where the controls point it. Home is set in the panel.
 
 ## Layout
 

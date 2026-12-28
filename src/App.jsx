@@ -18,6 +18,12 @@ import { phoneARSessionInit } from './PhoneStereo.jsx';
 import { XR_RESOLUTION, setXRViewportScale } from './xrResolution.js';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
 import { useViewKeys } from './viewKeys.js';
+import CameraPanel from './eye/CameraPanel.jsx';
+import HeadGuide from './eye/HeadGuide.jsx';
+import { useCameraTracking } from './eye/useCameraTracking.js';
+import { cameraPanel, useCameraKey } from './cameraPanel.js';
+import { ALLOW_CAMERAS, CAMERA_DEFAULTS, CAMERA_SLIDERS, CAMERA_TOGGLES } from './eye/options.js';
+import { AUTO, choosePad, useGamepads } from './gamepads.js';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
 import { DEFAULT_SHAPE_INDEX, SHAPES, buildPolytope } from './polytopeGeometry.js';
 import {
@@ -119,9 +125,9 @@ function loadVSync() {
   }
 }
 
-const CONTROLS_KEY = '4d-viewer.controls'; // Controls → Orbit, Gyro Turning, Gyro Sensitivity
+const CONTROLS_KEY = '4d-viewer.controls'; // Controls → Orbit, Gyro Turning, Gyro Sensitivity, and the camera's (eye/options.js)
 
-/** Controls, as last left: { orbit ('user' | 'object'), gyroTurning, gyroSensitivity }. */
+/** Controls, as last left: { orbit ('user' | 'object'), gamepad, gyroTurning, gyroSensitivity, and CAMERA_DEFAULTS' }. */
 function loadControls() {
   let saved = {};
   try {
@@ -129,7 +135,10 @@ function loadControls() {
   } catch {
     // (storage blocked or unreadable: the defaults)
   }
-  return { orbit: saved.orbit === 'user' ? 'user' : 'object', gyroTurning: saved.gyroTurning === true, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, saved.gyroSensitivity) };
+  const camera = { ...CAMERA_DEFAULTS, ...(typeof saved.camera === 'string' && { camera: saved.camera }) };
+  for (const id of CAMERA_TOGGLES) camera[id] = saved[id] === true;
+  for (const [id, spec] of Object.entries(CAMERA_SLIDERS)) camera[id] = snapToSlider(spec, saved[id]);
+  return { orbit: saved.orbit === 'user' ? 'user' : 'object', gamepad: typeof saved.gamepad === 'string' ? saved.gamepad : AUTO, gyroTurning: saved.gyroTurning === true, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, saved.gyroSensitivity), ...camera };
 }
 
 const STEREO_KEY = '4d-viewer.stereo';
@@ -297,7 +306,9 @@ function useViewerState() {
       setXRResolution: (v) => setXRResolution(snapToSlider(XR_RESOLUTION, v)),
       toggleVSync: () => setVSync((v) => !v),
       toggleOrbit: () => setControls((c) => ({ ...c, orbit: c.orbit === 'object' ? 'user' : 'object' })),
+      setGamepad: (gamepad) => setControls((c) => ({ ...c, gamepad })),
       toggleGyroTurning: () => setControls((c) => ({ ...c, gyroTurning: !c.gyroTurning })),
+      setCamera: (change) => setControls((c) => ({ ...c, ...change })), // (Camera Tracking's settings: eye/options.js)
       setGyroSensitivity: (v) => setControls((c) => ({ ...c, gyroSensitivity: snapToSlider(GYRO_SENSITIVITY, v) })),
       setStereoDepth: (v) => setStereo((s) => ({ ...s, stereoDepth: snapToSlider(STEREO_DEPTH, v) })),
       setStereoConvergence: (v) => setStereo((s) => ({ ...s, stereoConvergence: snapToSlider(STEREO_CONVERGENCE, v) })),
@@ -462,6 +473,7 @@ function MenuList({ items, onSelect }) {
           <Icon name={item.icon} />
           <Label text={item.label} />
           {(item.group || item.dropdown) && <Icon name={open ? 'dropdownOpen' : 'dropdown'} />}
+          {item.more && <Icon name="more" />}
         </button>
         {item.group?.open && (
           <div className="menu-group">
@@ -819,7 +831,18 @@ export default function App() {
         ? `XR: phone AR, tracked, ${state.stereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
 
-  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { inXR, passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } });
+  // Controls → Camera Tracking: the camera, its panel, home (eye/useCameraTracking.js; the view's: HeadCamera.jsx)
+  const tracking = useCameraTracking({ app: '4d-viewer', settings: state, inXR });
+  const gamepads = useGamepads(); // Controls → Gamepad's list
+  cameraPanel.open = tracking.open && !inXR;
+  const openCameraPanel = () => {
+    if (state.menuOpen) actions.toggleMenu();
+    tracking.setOpen(true);
+  };
+  useCameraKey(inXR || !state.camera || tracking.open ? null : openCameraPanel);
+
+  const items = menuItems(state.textSizeDragged != null ? { ...state, textSize: state.textSizeDragged } : state, { inXR, passthroughAvailable, views, phone, input, checking: !support.checked && !phone, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus }, gamepads, cameras: tracking.cameras, cameraError: tracking.cameraError });
+  choosePad(state.gamepad);
   gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it, Gamepad.jsx)
   orbitMode.on = state.orbit === 'object'; // Controls → Orbit (the gamepad and the mouse read it: Gamepad.jsx, MouseTurns.jsx)
   orbitMode.toggle = () => {
@@ -838,6 +861,7 @@ export default function App() {
       // a choice from an open dropdown's list, which then closes
       const choice = pickedChoice(items, id);
       if (!choice) return;
+      if (choice.value === ALLOW_CAMERAS) return tracking.allow(); // (the browser's prompt; the list stays open, to choose from once they're named)
       actions.closeDropdown(choice.id);
       choose(choice.id, choice.value);
     } else if (id === MENU_TOGGLE) actions.toggleMenu();
@@ -855,6 +879,8 @@ export default function App() {
     else if (id === 'vsync') actions.toggleVSync();
     else if (id === 'orbit') orbitMode.toggle();
     else if (id === 'gyroTurning') actions.toggleGyroTurning();
+    else if (CAMERA_TOGGLES.includes(id)) actions.setCamera({ [id]: !state[id] });
+    else if (id === 'calibrate') openCameraPanel();
     else if (id === 'findGyro') {
       // the browser's device chooser (it needs this press: a gamepad's can't open it)
       setGyroStatus(null);
@@ -876,6 +902,8 @@ export default function App() {
     else if (id === 'faces') actions.setFaces(value);
     else if (id === 'edges') actions.setEdges(value);
     else if (id === 'theme') setTheme(value);
+    else if (id === 'gamepad') actions.setGamepad(value);
+    else if (id === 'camera') actions.setCamera({ camera: value });
     else if (id === 'background') actions.setBackground(value);
     else if (id === 'view') selectView(value);
   };
@@ -892,13 +920,17 @@ export default function App() {
       actions.setScreenView(next);
     }
   };
-  // Alt + 2: Normal; Alt + 3: 3D: SBS (Half)
+  // Alt + 2: Normal; Alt + 3: 3D: SBS (Half); Alt + P: Performance
   useViewKeys({
     view,
-    views,
+    views: cameraPanel.open ? [] : views,
     pick: (next) => {
       playTick();
       selectView(next);
+    },
+    performance: () => {
+      playTick();
+      perfMenu.toggle();
     },
   });
   const labels = useMemo(() => possibleLabels({ passthroughAvailable, views }), [passthroughAvailable, views]);
@@ -918,7 +950,7 @@ export default function App() {
       <Canvas flat dpr={[1, 2]} camera={{ position: [0, 1.9, 1.2], fov: 60, near: 0.05, far: 1000 }} onCreated={({ gl }) => setPerf({ renderer: gl })}>
         <XR store={store}>
           <Suspense fallback={null}>
-            <Scene poly={poly} state={state} actions={actions} panels={panels} header={header} onSelect={onSelect} menuOverlay={menuOverlay} phone={phone} />
+            <Scene poly={poly} state={state} tracking={tracking} actions={actions} panels={panels} header={header} onSelect={onSelect} menuOverlay={menuOverlay} phone={phone} />
           </Suspense>
         </XR>
       </Canvas>
@@ -936,8 +968,13 @@ export default function App() {
       ) : (
         <>
           {/* (no Shift icon swap: here Shift + drag swings, it doesn't give the other orbit mode) */}
-          <HeaderLabel parts={header.parts} icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on })} sbs={sbs} />
+          <HeaderLabel parts={header.parts} icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on, headTurning: tracking.headTurning, headTracking: tracking.headTracking })} sbs={sbs} />
           <Hud panels={leftPanels} onSelect={onSelect} error={error} sbs={sbs} resizable sizes={hudSizes} />
+          <HeadGuide guide={tracking.guide} sbs={sbs} />
+          {tracking.open && (
+            <CameraPanel key={state.camera} tracker={tracking.tracker} settings={state} onSetting={actions.setCamera} onClose={() => tracking.setOpen(false)} />
+          )}
+          {tracking.error && !tracking.open && <p className="toast">Camera: {tracking.error}</p>}
         </>
       )}
     </>

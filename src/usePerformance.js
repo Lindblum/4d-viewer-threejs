@@ -19,15 +19,14 @@ const write = (key, value) => {
 };
 
 /**
- * The Performance panel (threejs-ui README → Performance, perf.js) of an app drawn with @react-three/fiber: closed at
- * first, then as it was left in this browser, by `app`'s name. It never pauses or dims anything, nor takes the
+ * The Performance panel (threejs-ui README → Performance, perf.js) of an app drawn with @react-three/fiber: closed
+ * each time the page starts; its size is kept in this browser, by `app`'s name. It never pauses or dims anything, nor takes the
  * controls' focus. → { panel (the menu template's), toggle() (its button, PERFORMANCE_TOGGLE), size, setSize
- * ({ width, height } dragged to, or null; remembered too) }. The Canvas gives the renderer: `onCreated`, setPerf.
+ * ({ width, height } dragged to, or null; remembered) }. The Canvas gives the renderer: `onCreated`, setPerf.
  */
 export function usePerformance(app, { vsync = true } = {}) {
-  const [open, setOpen] = useState(() => read(`${app}.performance`, (v) => typeof v === 'boolean') ?? false);
+  const [open, setOpen] = useState(false);
   const [size, setSize] = useState(() => read(`${app}.performance-size`, (v) => Number.isFinite(v?.width) && Number.isFinite(v?.height)));
-  useEffect(() => write(`${app}.performance`, open), [app, open]);
   useEffect(() => write(`${app}.performance-size`, size), [app, size]);
   // round everything a frame does
   useEffect(() => {
