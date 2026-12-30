@@ -25,7 +25,7 @@ import { HeadCamera } from './HeadCamera.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 
-const SKY_URL = `${BASE}img/skybox.jpg`;
+const SKY_URL = `${BASE}img/space.jpg`;
 
 /** Renders `fallback` if a child throws, e.g. a texture that failed to download. */
 class AssetBoundary extends Component {
