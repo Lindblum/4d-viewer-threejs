@@ -21,7 +21,8 @@ npm run build      # static site in dist/ (relative paths, any host)
 
 | Setting | Choices |
 | --- | --- |
-| Shape | The 5 Platonic solids, the 6 convex regular 4D polytopes, and the first stellations of the 7 that have one (octahedron, icosahedron, dodecahedron, 16-, 24-, 600- and 120-cell) |
+| 3D Shape | The 5 Platonic solids, and the first stellations of the 3 that have one (octahedron, icosahedron, dodecahedron). None while a 4D one is shown |
+| 4D Shape | The 6 convex regular 4D polytopes, and the first stellations of the 4 that have one (16-, 24-, 600- and 120-cell). None while a 3D one is shown |
 | Truncate | 0–100 %: cuts the corners off. The cuts meet along the edges (rectified) at 50 % in 3D, 35 % in 4D, and at 100 % only they are left: the dual (a cube's is the octahedron). A stellation's points are cut back to the shape it was made from |
 | Background | Solid, Skybox, Passthrough (XR) |
 | View Mode | Normal, 3D: SBS (3D TVs), XR: HMD Stereo, XR: Phone AR, XR: Phone Viewer |

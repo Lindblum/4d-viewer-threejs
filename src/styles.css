@@ -79,7 +79,8 @@ button {
   padding: 6px 10px;
   cursor: pointer;
 }
-button:hover { background: rgb(var(--ui-accent) / 0.3); }
+/* (data-twin: what's lit in 3D: SBS's other eye, useMirroredLight) */
+button:hover, button[data-twin~='hover'] { background: rgb(var(--ui-accent) / 0.3); }
 
 /* options: equal-width grey buttons, one per setting, "icon  Name: Value" */
 .menu-items { display: flex; flex-direction: column; gap: var(--ui-gap); }
@@ -103,7 +104,7 @@ button:hover { background: rgb(var(--ui-accent) / 0.3); }
   text-align: left;
   font-size: calc(14.5px * var(--text-scale));
 }
-.menu-btn:hover:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
+.menu-btn:hover:not(:disabled), .menu-btn[data-twin~='hover']:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
 .menu-btn:disabled,
 .menu-btn.menu-slider.disabled { opacity: 0.45; cursor: default; }
 .menu-slider input[type='range']:disabled { cursor: default; }
@@ -148,7 +149,7 @@ button:hover { background: rgb(var(--ui-accent) / 0.3); }
   text-align: left;
   font-size: calc(13.5px * var(--text-scale));
 }
-.menu-option:hover:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
+.menu-option:hover:not(:disabled), .menu-option[data-twin~='hover']:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
 .menu-option.selected { background: rgb(var(--ui-accent) / 0.28); border-color: rgb(var(--ui-accent) / 0.7); } /* (the focus ring's colour) */
 .menu-option:disabled { opacity: 0.45; cursor: default; }
 .menu-option .option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -188,7 +189,7 @@ button:hover { background: rgb(var(--ui-accent) / 0.3); }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M10 15L15 10M5.5 15L15 5.5M1 15L15 1'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M10 15L15 10M5.5 15L15 5.5M1 15L15 1'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
 }
-.hud-resize:hover { opacity: 1; }
+.hud-resize:hover, .hud-resize[data-twin~='hover'] { opacity: 1; }
 .hud header { flex: none; }
 .hud-body {
   min-height: 0;
@@ -232,7 +233,8 @@ button:hover { background: rgb(var(--ui-accent) / 0.3); }
 .controls-guide svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; } /* (wider, its text would outgrow the menu's) */
 
 /* Options' button lit as the page starts (focused): physics-sandbox's lit blue, not the browser's ring (threejs-ui) */
-.hud button.collapse:focus-visible { background: rgb(var(--ui-accent) / 0.42); border-color: rgb(var(--ui-accent) / 0.9); outline: 2px solid rgb(var(--ui-accent)); outline-offset: -2px; }
+.hud button[data-twin~='lit'], .hud input[data-twin~='lit'], .hud a[data-twin~='lit'] { outline: 2px solid rgb(var(--ui-accent)); outline-offset: 1px; }
+.hud button.collapse:focus-visible, .hud button.collapse[data-twin~='lit'] { background: rgb(var(--ui-accent) / 0.42); border-color: rgb(var(--ui-accent) / 0.9); outline: 2px solid rgb(var(--ui-accent)); outline-offset: -2px; }
 
 /* Options with the controls' focus (the gamepad stepping through it, or a click in it: Gamepad.jsx): the rest of the
    window dimmed, the item lit in physics-sandbox's lit blue (threejs-ui) */
@@ -308,5 +310,5 @@ body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; bac
 @media (min-height: 500px) { .hud[data-panel='performance'] { flex-shrink: 0; } }
 .menu-well.selectable { user-select: text; cursor: text; }
 .menu-well a { color: var(--ui-link); border-radius: 3px; text-underline-offset: 2px; }
-.menu-well a:hover { color: var(--text); }
+.menu-well a:hover, .menu-well a[data-twin~='hover'] { color: var(--text); }
 .menu-well a:focus-visible { outline: 2px solid rgb(var(--ui-accent)); outline-offset: 2px; }

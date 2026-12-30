@@ -17,6 +17,7 @@ import { gyroUse, orbitMode } from './Gamepad.jsx';
 import { phoneARSessionInit } from './PhoneStereo.jsx';
 import { XR_RESOLUTION, setXRViewportScale } from './xrResolution.js';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
+import { isToggle, switchState, toggleProps } from './toggle.js';
 import { useViewKeys } from './viewKeys.js';
 import CameraPanel from './eye/CameraPanel.jsx';
 import HeadGuide from './eye/HeadGuide.jsx';
@@ -435,13 +436,17 @@ const getDomOverlay = () => store.getState().session?.domOverlayState != null;
 
 const describe = (e) => `${e?.name ?? 'Error'}${e?.message ? ` - ${e.message}` : ''}`;
 
-/** "Name: Value": the name on the left, the value against the right edge. */
-function Label({ text }) {
+/** "Name: Value": the name on the left, the value against the right edge; `toggle`: an On or Off as a switch (toggle.js). */
+function Label({ text, toggle }) {
   const { name, value } = splitLabel(text);
   return (
     <span className="label">
       <span className="name">{value ? `${name}:` : name}</span>
-      {value && <span className="value">{value}</span>}
+      {value && (
+        <span className="value" data-switch={toggle ? switchState(value) : undefined}>
+          {value}
+        </span>
+      )}
     </span>
   );
 }
@@ -457,13 +462,13 @@ function MenuButtons({ items, labels, sliderNames = [], onSelect }) {
           sliderNames.includes(splitLabel(label).name) ? (
             <div key={label} className="menu-btn menu-slider">
               <Icon name="shape" />
-              <Label text={label} />
+              <Label text={label} toggle />
               <input type="range" tabIndex={-1} />
             </div>
           ) : (
             <div key={label} className="menu-btn">
               <Icon name="shape" />
-              <Label text={label} />
+              <Label text={label} toggle />
               <Icon name="dropdown" />
             </div>
           ),
@@ -518,11 +523,12 @@ function MenuList({ items, onSelect }) {
           disabled={item.disabled}
           title={item.title}
           aria-expanded={item.group || item.dropdown ? open : undefined}
+          {...toggleProps(item)}
           data-menu-id={item.id}
           onClick={() => onSelect(item.id)}
         >
           <Icon name={item.icon} />
-          <Label text={item.label} />
+          <Label text={item.label} toggle={isToggle(item)} />
           {(item.group || item.dropdown) && <Icon name={open ? 'dropdownOpen' : 'dropdown'} />}
           {item.more && <Icon name="more" />}
         </button>
@@ -603,6 +609,63 @@ function XROverlay({ children }) {
 }
 
 /**
+ * 3D: SBS draws each panel twice, a copy for each eye: scrolling either
+ * copy's body (wheel, drag, keys) scrolls the other's to match, so both
+ * eyes see the same. `ref`: the element round both copies (.sbs-eyes).
+ */
+function useMirroredScroll(ref, active) {
+  useEffect(() => {
+    const root = ref.current;
+    if (!active || !root) return;
+    let mirroring = false;
+    const onScroll = (e) => {
+      const el = e.target;
+      if (mirroring || !(el instanceof Element) || !el.classList.contains('hud-body')) return;
+      const eye = el.closest('.sbs-eye');
+      const index = [...eye.querySelectorAll('.hud-body')].indexOf(el);
+      mirroring = true;
+      for (const other of root.querySelectorAll('.sbs-eye')) {
+        if (other === eye) continue;
+        const body = other.querySelectorAll('.hud-body')[index];
+        if (body) body.scrollTop = el.scrollTop;
+      }
+      requestAnimationFrame(() => (mirroring = false));
+    };
+    // (scroll events don't bubble: caught on the way down)
+    root.addEventListener('scroll', onScroll, true);
+    return () => root.removeEventListener('scroll', onScroll, true);
+  }, [ref, active]);
+}
+
+const FIELDS = ['button', 'input', '.menu-btn', '.menu-well a', '.hud-resize'].map((field) => `${field}:not(.menu-sizer *)`).join(', ');
+/**
+ * ...and what's lit in one eye's copy (pointed at, or stepped to by the keys; the gamepad's lights both itself: Gamepad.jsx) is lit in the
+ * other's: `data-twin`, `hover` and / or `lit` (styles.css). Looked at each frame, as the panels are drawn anew.
+ */
+function useMirroredLight(ref, active) {
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    const look = () => {
+      frame = requestAnimationFrame(look);
+      const eyes = [...(ref.current?.querySelectorAll('.sbs-eye') ?? [])].map((eye) => [...eye.querySelectorAll(FIELDS)]);
+      if (eyes.length !== 2) return;
+      eyes.forEach((fields, k) => {
+        fields.forEach((field, i) => {
+          const twin = eyes[1 - k][i];
+          const light = twin ? [twin.matches(':hover') && 'hover', twin.matches(':focus-visible') && 'lit'].filter(Boolean).join(' ') : '';
+          if (light === (field.dataset.twin ?? '')) return;
+          if (light) field.dataset.twin = light;
+          else delete field.dataset.twin;
+        });
+      });
+    };
+    look();
+    return () => cancelAnimationFrame(frame); // (out of 3D: SBS, both copies go)
+  }, [ref, active]);
+}
+
+/**
  * The windowed panels: draws the panels' template (menu.js optionsPanel,
  * viewPanel; see XRMenuPanel for XR), stacked in the top-left corner.
  * In 3D: SBS each eye gets its own copy in its half: in Half squeezed like
@@ -619,6 +682,8 @@ function Hud({ panels, onSelect, error, sbs, resizable, sizes = {} }) {
   const panel = useRef(null);
   const [size, setSize] = useState(null); // { width, height } dragged to, in px
   useClickOutside(panel, panels[0].open, () => onSelect(MENU_TOGGLE));
+  useMirroredScroll(panel, Boolean(sbs));
+  useMirroredLight(panel, Boolean(sbs));
   // open as the page starts: its button (top left) lit (threejs-ui). In 3D: SBS, the left eye's copy.
   useEffect(() => {
     if (panels[0].open) panel.current?.querySelector('button.collapse')?.focus({ focusVisible: true });
@@ -977,7 +1042,7 @@ export default function App() {
     else if (id === 'gyroSensitivity') actions.setGyroSensitivity(value);
   };
   const choose = (id, value) => {
-    if (id === 'shape') actions.setShape(value);
+    if (id === 'shape3D' || id === 'shape4D') actions.setShape(value);
     else if (id === 'color') actions.setColor(value);
     else if (id === 'faces') actions.setFaces(value);
     else if (id === 'edges') actions.setEdges(value);

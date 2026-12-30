@@ -22,7 +22,9 @@ const sum = (points) => points.reduce((total, p) => total.add(p), new Vector4(0,
  * Besides the usual lists, sets:
  *   innerPoints: old corners that sides only pass through, so not vertices now
  *   parts: each face cut along its concave edges (the old shape's edges, where it meets
- *     others in a valley) into polygons, as indices into [...verts, ...innerPoints]
+ *     others in a valley) into polygons, as indices into [...verts, ...innerPoints]. Its middle,
+ *     hidden under the point over it, is left out: glowing along the same valleys, it put its color
+ *     on the far side of each, and both sides looked alike
  *   creases: those concave edges, less any that lie along `edges`, as pairs of the same
  *   hullFaces: triangles in every side of its convex hull
  *
@@ -105,9 +107,7 @@ export function stellate(poly, cut = 0) {
   const cutUp = (outline) => {
     if (outline.length === 3) return [outline];
     const n = outline.length;
-    const tips = outline.flatMap((tip, i) => (isTip(tip) ? [[outline[(i + n - 1) % n], tip, outline[(i + 1) % n]]] : []));
-    const core = outline.filter((i) => !isTip(i)); // (a square's is only its diagonal)
-    return core.length > 2 ? [core, ...tips] : tips;
+    return outline.flatMap((tip, i) => (isTip(tip) ? [[outline[(i + n - 1) % n], tip, outline[(i + 1) % n]]] : []));
   };
 
   if (cut > 0) return truncateTips();

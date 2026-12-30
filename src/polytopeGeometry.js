@@ -4,34 +4,34 @@ import { stellate } from './stellate.js';
 import { cellColors } from './cellColors.js';
 import { anatomy, truncate } from './truncate.js';
 
-// `flat`: 3D, so there's no turning it through w
+// `flat`: 3D, so there's no turning it through w. In the menu's order (3D Shape, then 4D Shape), as the arrow keys go
 export const SHAPES = [
+  // `base`: a first stellation, made from the shape it names (stellate.js); 2{3,3} is two tetrahedra
   { id: '33', name: 'Tetrahedron', schlafli: '{3,3}', flat: true },
   { id: '34', name: 'Octahedron', schlafli: '{3,4}', flat: true },
   { id: '43', name: 'Cube', schlafli: '{4,3}', flat: true },
   { id: '35', name: 'Icosahedron', schlafli: '{3,5}', flat: true },
   { id: '53', name: 'Dodecahedron', schlafli: '{5,3}', flat: true },
+  { id: 'stellated34', base: '34', name: 'Stellated Octahedron', schlafli: '2{3,3}', flat: true },
+  { id: 'stellated35', base: '35', name: 'Stellated Icosahedron', flat: true }, // not regular: no symbol
+  { id: 'stellated53', base: '53', name: 'Stellated Dodecahedron', schlafli: '{5/2,5}', flat: true },
   { id: '333', name: '5-cell', schlafli: '{3,3,3}' },
   { id: '334', name: '16-cell', schlafli: '{3,3,4}' },
   { id: '343', name: '24-cell', schlafli: '{3,4,3}' },
   { id: '433', name: 'Tesseract', schlafli: '{4,3,3}' },
   { id: '335', name: '600-cell', schlafli: '{3,3,5}' },
   { id: '533', name: '120-cell', schlafli: '{5,3,3}' },
-  // first stellations, each made from the shape `base` names (stellate.js); 2{3,3} is two tetrahedra
-  { id: 'stellated34', base: '34', name: 'Stellated Octahedron', schlafli: '2{3,3}', flat: true },
-  { id: 'stellated35', base: '35', name: 'Stellated Icosahedron', flat: true }, // not regular: no symbol
-  { id: 'stellated53', base: '53', name: 'Stellated Dodecahedron', schlafli: '{5/2,5}', flat: true },
   { id: 'stellated334', base: '334', name: 'Stellated 16-cell', schlafli: '2{4,3,3}' },
   { id: 'stellated343', base: '343', name: 'Stellated 24-cell', schlafli: '3{3,3,4}' },
   { id: 'stellated335', base: '335', name: 'Stellated 600-cell' },
   { id: 'stellated533', base: '533', name: 'Stellated 120-cell', schlafli: '{5/2,5,3}' },
 ];
 
-export const DEFAULT_SHAPE_INDEX = 8;
+export const DEFAULT_SHAPE_INDEX = SHAPES.findIndex(({ id }) => id === '433'); // the tesseract
 
 /**
  * Builds render buffers for a polytope. Every face (or each part of a
- * stellation's) is fanned into triangles around its centre, once per cell it
+ * stellation's that shows) is fanned into triangles around its centre, once per cell it
  * bounds, and tinted by that cell (see setColors). Positions are projected to 3D
  * by dropping w.
  */

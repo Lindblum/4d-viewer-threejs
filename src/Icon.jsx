@@ -39,6 +39,13 @@ const headset = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="n
 <path d="M3 11.5H1.75M21 11.5h1.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
 </svg>`;
 
+// 4D Shape: a tesseract, a cube within a cube
+const tesseract = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<path d="M3.5 3.5h17v17h-17z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M8.75 8.75h6.5v6.5h-6.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="m3.5 3.5 5.25 5.25M20.5 3.5l-5.25 5.25M3.5 20.5l5.25-5.25M20.5 20.5l-5.25-5.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`;
+
 // Truncate: a shape with its point cut off
 const truncate = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <path d="M8.5 9.75h7l5.25 10H3.25l5.25-10Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -242,6 +249,8 @@ const ICONS = {
   rotate: recolour(rotate),
   pause: recolour(pause),
   shape: cube,
+  shape3D: cube,
+  shape4D: tesseract,
   edges,
   monitor,
   display,

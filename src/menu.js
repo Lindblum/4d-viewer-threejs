@@ -214,7 +214,7 @@ export function pickedChoice(items, pickId) {
  * Items: the groups Model, Rotation, Controls, Display, Accessibility and About, { id, label, icon, group: { open, items } },
  * which, when open (in `state.groups`), list their settings beneath, indented like
  * a dropdown's choices. Settings: { id, label ("Name: Value", see splitLabel),
- * icon, disabled?, title?, dropdown?, slider? }. `slider`: { min, max, step, value }. `dropdown`: { open, options: [{ id,
+ * icon, disabled?, title?, dropdown?, slider? } (an On / Off's drawn as a switch: toggle.js). `slider`: { min, max, step, value }. `dropdown`: { open, options: [{ id,
  * label, value, selected, icon?, disabled?, title? }] }, drawn with a chevron at the
  * far right and, when open, its options beneath. `env`: { passthroughAvailable,
  * views (available), phone, checking }.
@@ -232,7 +232,7 @@ export function menuItems(state, env) {
   const controls = group('controls', 'Controls', 'controls', ['orbit', 'gamepad', 'gyroTurning', 'findGyro', 'gyroSensitivity', ...CAMERA_ITEMS]);
   if (controls.group.open) controls.group.guide = controlsGuide(input, CONTROLS);
   return [
-    group('model', 'Model', 'shape', ['shape', 'truncate', 'color', 'wBrightness', 'faces', 'edges', 'shadow']),
+    group('model', 'Model', 'shape', ['shape3D', 'shape4D', 'truncate', 'color', 'wBrightness', 'faces', 'edges', 'shadow']),
     group('rotation', 'Rotation', 'rotate', ['rotate', ...ROTATION_ITEMS, 'resetRotation']),
     controls,
     group('display', 'Display', 'display', ['theme', 'view', 'stereoDepth', 'stereoConvergence', 'background', 'vsync', 'xrResolution']),
@@ -307,12 +307,8 @@ function settingsById(state, env) {
       title: !state.gyroTurning ? 'Turn Gyro Turning on first' : gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
     },
     ...tracking,
-    {
-      id: 'shape',
-      label: `Shape: ${state.shape.name}`,
-      icon: 'shape',
-      dropdown: dropdown(state, 'shape', SHAPES.map((shape, i) => ({ value: i, label: shape.name })), SHAPES.indexOf(state.shape)),
-    },
+    shapeItem(state, 'shape3D', '3D Shape', true),
+    shapeItem(state, 'shape4D', '4D Shape', false),
     {
       id: 'background',
       label: `Background: ${BACKGROUND_LABELS[state.background]}`,
@@ -465,6 +461,18 @@ function settingsById(state, env) {
     },
   ];
   return Object.fromEntries(items.map((item) => [item.id, item]));
+}
+
+/** One of the two Shape dropdowns, the 3D ones' (`flat`) or the 4D ones': None while the shape shown is in the other. */
+function shapeItem(state, id, name, flat) {
+  const choices = SHAPES.flatMap((shape, value) => (Boolean(shape.flat) === flat ? [{ value, label: shape.name }] : []));
+  const current = SHAPES.indexOf(state.shape);
+  return {
+    id,
+    label: `${name}: ${choices.find(({ value }) => value === current)?.label ?? 'None'}`,
+    icon: id,
+    dropdown: dropdown(state, id, choices, current),
+  };
 }
 
 /** Why this device can't show `view` (see availableViews). */

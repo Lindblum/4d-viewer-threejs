@@ -7,6 +7,7 @@ import { parseSlide, settingItems, slideEndId, slideId, snapToSlider, splitLabel
 import { useGazeTarget } from './Gaze.jsx';
 import { guideImage } from './controlsGuide.js';
 import { getTheme, subscribeTheme, ui } from './theme.js';
+import { SWITCH_W, drawSwitch, isToggle, switchState } from './toggle.js';
 
 // The panels in XR. Each draws a panel of the same template as the windowed
 // ones (menu.js optionsPanel, viewPanel: its toggle button, title, XR status,
@@ -88,7 +89,8 @@ function textWidth(text, font) {
 /** The open panel's width: the widest possible button, or the title row if wider. */
 function labelWidth(label) {
   const { name, value } = splitLabel(label);
-  return value ? textWidth(`${name}:`, BUTTON_FONT) + VALUE_GAP + textWidth(value, BUTTON_FONT) : textWidth(name, BUTTON_FONT);
+  const least = switchState(value) ? SWITCH_W : 0;
+  return value ? textWidth(`${name}:`, BUTTON_FONT) + VALUE_GAP + Math.max(least, textWidth(value, BUTTON_FONT)) : textWidth(name, BUTTON_FONT);
 }
 
 // a slider: its track against its button's right edge, as long in every slider (the windowed
@@ -466,7 +468,8 @@ export function XRPanel({ panel, onSelect, groupRef }) {
       const { name, value } = splitLabel(item.label);
       const nameText = value ? `${name}:` : name;
       centredText(ctx, fit(ctx, nameText, right - tx), tx, r.y + r.h / 2);
-      if (value) {
+      if (isToggle(item)) drawSwitch(ctx, right, r.y + r.h / 2, value === 'On');
+      else if (value) {
         const room = right - tx - ctx.measureText(nameText).width - VALUE_GAP;
         ctx.textAlign = 'right';
         centredText(ctx, fit(ctx, value, room), right, r.y + r.h / 2);
